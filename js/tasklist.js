@@ -1,0 +1,162 @@
+// The tasks of the current view.
+
+import { dueBucket } from '@todo-alternative/store';
+import { h, syncList, setText } from './dom.js';
+import { icon } from './icons.js';
+import { taskHref } from './routes.js';
+import { formatDate } from './format.js';
+import { viewInfo, listName, isManualOrder } from './views.js';
+import { TASK_TYPE, hasType, dropSide, clearDropMarks, markDrop } from './dnd.js';
+
+const BUCKETS = { overdue: 'Earlier', today: 'Today', tomorrow: 'Tomorrow', later: 'Later' };
+
+// The small line under a task's title: [text, class, icon name] parts.
+export function metaParts(store, task, state) {
+  const parts = [];
+  const view = viewInfo(store, state.viewId);
+  if (!view?.custom && state.viewId !== task.listId) parts.push([listName(store, task.listId)]);
+  if (task.myDay && state.viewId !== 'myday') parts.push(['My Day', '', 'sun']);
+  if (task.steps.length) parts.push([`${task.steps.filter((s) => s.completed).length} of ${task.steps.length}`]);
+  if (task.dueDate) {
+    const overdue = task.dueDate < state.today && !task.completed;
+    parts.push([formatDate(task.dueDate, state.today), overdue ? 'overdue' : '', 'calendar']);
+  }
+  if (task.note.trim()) parts.push(['Note', '', 'note']);
+  return parts;
+}
+
+export function createTaskList({ store, el, emptyEl, prefs }) {
+  let state = null;
+
+  function items() {
+    const { open, completed } = state.viewId === 'search' ? store.search(state.query) : store.tasksIn(state.viewId);
+    const out = [];
+    let bucket = null;
+    for (const task of open) {
+      if (state.viewId === 'planned' && bucket !== (bucket = dueBucket(task.dueDate, state.today))) {
+        out.push({ key: `h:${bucket}`, header: BUCKETS[bucket] });
+      }
+      out.push({ key: `t:${task.id}`, task });
+    }
+    if (completed.length) {
+      const collapsed = prefs.get('hideCompleted');
+      out.push({ key: 'h:completed', header: 'Completed', count: completed.length, collapsed });
+      if (!collapsed) for (const task of completed) out.push({ key: `t:${task.id}`, task });
+    }
+    return out;
+  }
+
+  function create(item) {
+    if (!item.task) {
+      return 'collapsed' in item
+        ? h('li', { class: 'group' }, h('button', { class: 'group-toggle' }, icon('chevron'), h('span'), h('span', { class: 'group-count' })))
+        : h('li', { class: 'group' }, h('span', { class: 'group-label' }));
+    }
+    return h('li', { class: 'task' },
+      h('button', { class: 'check', role: 'checkbox' }, icon('check')),
+      h('a', { class: 'task-body', draggable: 'false' }, h('span', { class: 'task-title' }), h('span', { class: 'task-meta' })),
+      h('button', { class: 'star' }, icon('star')));
+  }
+
+  function update(li, item) {
+    if (!item.task) {
+      if ('collapsed' in item) {
+        const btn = li.firstChild;
+        btn.setAttribute('aria-expanded', String(!item.collapsed));
+        setText(btn.children[1], item.header);
+        setText(btn.children[2], String(item.count));
+      } else {
+        setText(li.firstChild, item.header);
+      }
+      return;
+    }
+    const { task } = item;
+    const [check, body, star] = li.children;
+    li.dataset.id = task.id;
+    li.classList.toggle('completed', task.completed);
+    li.classList.toggle('selected', task.id === state.taskId);
+    li.draggable = !task.completed;
+    check.setAttribute('aria-checked', String(task.completed));
+    check.setAttribute('aria-label', `${task.completed ? 'Mark as not completed' : 'Mark as completed'}: ${task.title}`);
+    star.setAttribute('aria-pressed', String(task.important));
+    star.setAttribute('aria-label', `${task.important ? 'Remove importance' : 'Mark as important'}: ${task.title}`);
+    body.setAttribute('href', taskHref(state.viewId, task.id));
+    setText(body.children[0], task.title);
+    const meta = metaParts(store, task, state);
+    const signature = JSON.stringify(meta);
+    if (body.dataset.meta !== signature) {
+      body.dataset.meta = signature;
+      body.children[1].replaceChildren(...meta.map(([text, cls, ic]) => h('span', { class: cls || null }, ic && icon(ic), text)));
+    }
+  }
+
+  function render() {
+    const list = items();
+    syncList(el, list, { key: (i) => i.key, create, update });
+    const view = viewInfo(store, state.viewId);
+    const message = state.viewId === 'search'
+      ? (state.query.trim() ? 'No tasks match your search.' : 'Type to search task titles, notes and steps.')
+      : view?.empty ?? '';
+    emptyEl.hidden = list.length > 0;
+    setText(emptyEl, message);
+  }
+
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('.group-toggle')) {
+      prefs.set('hideCompleted', !prefs.get('hideCompleted'));
+      render();
+      return;
+    }
+    const task = store.getTask(e.target.closest('li.task')?.dataset.id);
+    if (!task) return;
+    if (e.target.closest('.check')) store.setCompleted(task.id, !task.completed);
+    else if (e.target.closest('.star')) store.setImportant(task.id, !task.important);
+  });
+
+  // Drag a task: onto a list in the sidebar (see sidebar.js), or up and down
+  // to reorder it in views that are in manual order.
+  const dropRow = (e) => {
+    if (!hasType(e, TASK_TYPE) || !isManualOrder(state.viewId)) return null;
+    const li = e.target.closest('li.task');
+    return li && !li.classList.contains('completed') ? li : null;
+  };
+  el.addEventListener('dragstart', (e) => {
+    const li = e.target.closest?.('li.task');
+    if (!li) return;
+    e.dataTransfer.setData(TASK_TYPE, li.dataset.id);
+    e.dataTransfer.effectAllowed = 'move';
+    li.classList.add('dragging');
+  });
+  el.addEventListener('dragover', (e) => {
+    const li = dropRow(e);
+    if (!li) return;
+    e.preventDefault();
+    markDrop(el, li, `drop-${dropSide(e, li)}`);
+  });
+  el.addEventListener('dragleave', (e) => {
+    if (!el.contains(e.relatedTarget)) clearDropMarks(el);
+  });
+  el.addEventListener('drop', (e) => {
+    const li = dropRow(e);
+    clearDropMarks(el);
+    if (!li) return;
+    e.preventDefault();
+    let before = li.dataset.id;
+    if (dropSide(e, li) === 'after') {
+      const next = li.nextElementSibling;
+      before = next?.matches('li.task:not(.completed)') ? next.dataset.id : null;
+    }
+    store.moveTask(e.dataTransfer.getData(TASK_TYPE), { before });
+  });
+  el.addEventListener('dragend', () => {
+    clearDropMarks(el);
+    el.querySelector('.dragging')?.classList.remove('dragging');
+  });
+
+  return {
+    update(next) {
+      state = next;
+      render();
+    },
+  };
+}

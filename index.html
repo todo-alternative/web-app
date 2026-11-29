@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Todo Alternative</title>
+  <meta name="description" content="A personal task manager that keeps your tasks on your own device.">
+  <meta name="theme-color" content="#e9edf4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    { "imports": { "@todo-alternative/store": "./vendor/store-js/index.js" } }
+  </script>
+</head>
+<body data-pane="nav">
+  <div id="banner" class="banner" role="status" hidden></div>
+
+  <div class="app">
+    <nav class="sidebar" aria-label="Lists">
+      <div class="sidebar-head">
+        <span class="brand">Todo Alternative</span>
+        <a id="nav-search" class="icon-btn" href="#/search" title="Search" aria-label="Search"><span data-icon="search"></span></a>
+        <button id="btn-settings" class="icon-btn" title="Your data" aria-label="Your data"><span data-icon="more"></span></button>
+      </div>
+      <div class="sidebar-scroll">
+        <ul id="smart-lists" class="nav-list"></ul>
+        <hr>
+        <ul id="user-lists" class="nav-list"></ul>
+      </div>
+      <button id="btn-new-list" class="new-list"><span data-icon="plus"></span>New list</button>
+    </nav>
+
+    <main class="main">
+      <header class="main-head">
+        <a class="icon-btn back" href="#/" title="Lists" aria-label="Back to lists"><span data-icon="back"></span></a>
+        <div class="titles">
+          <input id="view-title" class="view-title" aria-label="List name" maxlength="200" autocomplete="off">
+          <input id="search-input" class="view-title" type="search" placeholder="Search tasks" aria-label="Search tasks" autocomplete="off" hidden>
+          <div id="view-subtitle" class="view-subtitle"></div>
+        </div>
+        <button id="btn-delete-list" class="icon-btn" title="Delete list" aria-label="Delete list" hidden><span data-icon="trash"></span></button>
+      </header>
+      <div class="main-scroll">
+        <ul id="tasks" class="tasks"></ul>
+        <p id="empty" class="empty" hidden></p>
+      </div>
+      <form id="add-task" class="add-task" autocomplete="off">
+        <span data-icon="plus"></span>
+        <input id="new-task" placeholder="Add a task" aria-label="Add a task" maxlength="500" enterkeyhint="done">
+        <button type="submit" class="add-btn">Add</button>
+      </form>
+    </main>
+
+    <aside id="detail" class="detail" aria-label="Task details" hidden>
+      <header class="detail-head">
+        <a id="d-close" class="icon-btn" href="#/" title="Close" aria-label="Close task details"><span data-icon="back"></span></a>
+        <span id="d-list-name" class="detail-list-name"></span>
+      </header>
+      <div class="detail-scroll">
+        <section class="detail-main">
+          <div class="detail-title-row">
+            <button id="d-check" class="check" role="checkbox" aria-checked="false"></button>
+            <textarea id="d-title" class="detail-title" rows="1" aria-label="Task title" maxlength="500"></textarea>
+            <button id="d-star" class="star" aria-pressed="false"></button>
+          </div>
+          <ul id="d-steps" class="steps"></ul>
+          <form id="d-add-step" class="add-step" autocomplete="off">
+            <span data-icon="plus"></span>
+            <input id="d-new-step" placeholder="Add step" aria-label="Add step" maxlength="500" enterkeyhint="done">
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="card-row">
+            <button id="d-myday" class="row-btn" aria-pressed="false"><span data-icon="sun"></span><span id="d-myday-label">Add to My Day</span></button>
+            <button id="d-myday-clear" class="icon-btn small" title="Remove from My Day" aria-label="Remove from My Day" hidden><span data-icon="close"></span></button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-row">
+            <label class="row-btn" id="d-due-row"><span data-icon="calendar"></span><span id="d-due-label">Add due date</span>
+              <input id="d-due" type="date" aria-label="Due date">
+            </label>
+            <button id="d-due-clear" class="icon-btn small" title="Remove due date" aria-label="Remove due date" hidden><span data-icon="close"></span></button>
+          </div>
+          <div class="chips" id="d-due-chips">
+            <button type="button" data-days="0">Today</button>
+            <button type="button" data-days="1">Tomorrow</button>
+            <button type="button" data-days="7">Next week</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <label class="card-row"><span class="row-btn as-label"><span data-icon="list"></span>List</span>
+            <select id="d-list" aria-label="Move to list"></select>
+          </label>
+        </section>
+
+        <section class="card">
+          <textarea id="d-note" class="note" placeholder="Add note" aria-label="Note" rows="4"></textarea>
+        </section>
+      </div>
+      <footer class="detail-foot">
+        <span id="d-created"></span>
+        <button id="d-delete" class="icon-btn" title="Delete task" aria-label="Delete task"><span data-icon="trash"></span></button>
+      </footer>
+    </aside>
+  </div>
+
+  <dialog id="settings" class="dialog" aria-labelledby="settings-title">
+    <h2 id="settings-title">Your data</h2>
+    <p>Your tasks are stored in this browser, on this device. They are not sent anywhere.</p>
+    <p id="storage-status" class="hint"></p>
+    <p>Export a backup file to keep a copy, or to move your tasks to another browser. Importing a backup merges it with what is already here.</p>
+    <div class="dialog-actions">
+      <button id="btn-export">Export backup</button>
+      <button id="btn-import">Import backup…</button>
+      <input id="import-file" type="file" accept="application/json,.json" hidden>
+    </div>
+    <p id="import-result" class="hint" role="status"></p>
+    <form method="dialog" class="dialog-close"><button>Close</button></form>
+  </dialog>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

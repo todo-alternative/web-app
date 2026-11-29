@@ -1,0 +1,73 @@
+// Service worker: makes the app open with no network, and installable.
+//
+// Files are answered from the cache straight away and refreshed from the
+// network in the background, so the app starts instantly whatever the
+// connection is like, and an update shows up the next time it is opened.
+//
+// ASSETS must list every file the app loads; test/assets.test.mjs checks it
+// against what is on disk. Change CACHE when a file is removed or renamed, to
+// drop the old copies.
+
+const CACHE = 'todo-alternative-v1';
+
+const ASSETS = [
+  './',
+  'manifest.webmanifest',
+  'css/style.css',
+  'icons/icon.svg',
+  'icons/icon-180.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'js/detail.js',
+  'js/dnd.js',
+  'js/dom.js',
+  'js/format.js',
+  'js/icons.js',
+  'js/main.js',
+  'js/prefs.js',
+  'js/routes.js',
+  'js/sidebar.js',
+  'js/tasklist.js',
+  'js/views.js',
+  'vendor/store-js/backends/indexeddb.js',
+  'vendor/store-js/backends/memory.js',
+  'vendor/store-js/dates.js',
+  'vendor/store-js/hlc.js',
+  'vendor/store-js/ids.js',
+  'vendor/store-js/index.js',
+  'vendor/store-js/order.js',
+  'vendor/store-js/record.js',
+  'vendor/store-js/replica.js',
+  'vendor/store-js/todo.js',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((names) => Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== location.origin) return;
+  // The page is the same whatever its query string; cache it once.
+  const key = request.mode === 'navigate' ? new URL('./', self.registration.scope).href : request;
+  event.respondWith(caches.open(CACHE).then(async (cache) => {
+    const cached = await cache.match(key);
+    const fresh = fetch(request).then((response) => {
+      if (response.ok) cache.put(key, response.clone());
+      return response;
+    });
+    if (!cached) return fresh;
+    event.waitUntil(fresh.catch(() => {}));
+    return cached;
+  }));
+});

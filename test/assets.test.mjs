@@ -1,0 +1,39 @@
+// The app has no build step, so two things a bundler would normally guarantee
+// are checked here instead.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { differences } from '../tools/vendor.mjs';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+
+test('the service worker caches exactly the files the app is made of', async () => {
+  const sw = await readFile(`${root}sw.js`, 'utf8');
+  const listed = JSON.parse(sw.match(/const ASSETS = (\[[^\]]*\])/)[1].replace(/'/g, '"').replace(/,\s*\]/, ']'));
+  const onDisk = ['./', 'manifest.webmanifest'];
+  for (const dir of ['css', 'js', 'vendor']) {
+    for (const entry of await readdir(root + dir, { recursive: true, withFileTypes: true })) {
+      if (entry.isFile()) onDisk.push(`${entry.parentPath.slice(root.length)}/${entry.name}`.replaceAll('\\', '/'));
+    }
+  }
+  // Icons: the ones the page and the manifest refer to.
+  const manifest = JSON.parse(await readFile(`${root}manifest.webmanifest`, 'utf8'));
+  const html = await readFile(`${root}index.html`, 'utf8');
+  for (const icon of manifest.icons) onDisk.push(icon.src);
+  for (const [, href] of html.matchAll(/href="(icons\/[^"]+)"/g)) onDisk.push(href);
+  assert.deepEqual([...listed].sort(), [...new Set(onDisk)].sort());
+});
+
+test('every listed asset exists', async () => {
+  const sw = await readFile(`${root}sw.js`, 'utf8');
+  for (const [, path] of sw.matchAll(/^\s+'([^']+)',$/gm)) {
+    if (path !== './') await readFile(root + path);
+  }
+});
+
+test('vendor/store-js matches the store-js repository', async (t) => {
+  const diff = await differences();
+  if (diff === null) return t.skip('store-js is not checked out next to this repository');
+  assert.deepEqual(diff, [], 'run: npm run vendor');
+});

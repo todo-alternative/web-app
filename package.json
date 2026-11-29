@@ -1,0 +1,16 @@
+{
+  "name": "todo-alternative-web-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "todo-alternative web app: a static, local-first task manager with no build step.",
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs 8000",
+    "vendor": "node tools/vendor.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

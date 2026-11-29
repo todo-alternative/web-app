@@ -1,0 +1,350 @@
+import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+// Each test gets a fresh browser profile, so it starts with no tasks.
+
+async function open(page, path = '') {
+  await page.goto(`/${path}`);
+  await page.waitForSelector('html.ready');
+}
+
+async function addTask(page, title) {
+  await page.fill('#new-task', title);
+  await page.press('#new-task', 'Enter');
+  await expect(row(page, title)).toBeVisible();
+}
+
+const row = (page, title) => page.locator('#tasks li.task', { has: page.getByText(title, { exact: true }) });
+const titles = (page) => page.locator('#tasks .task-title').allTextContents();
+const nav = (page, name) => page.locator('.sidebar .nav-item', { has: page.getByText(name, { exact: true }) });
+const saved = (page) => page.evaluate(() => window.__todo.flushed());
+
+test.beforeEach(async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.errors = errors;
+  await open(page);
+});
+
+test.afterEach(async ({ page }) => {
+  expect(page.errors, 'no console or page errors').toEqual([]);
+});
+
+test('tasks added in My Day are kept across a reload', async ({ page }) => {
+  await expect(page.locator('#view-title')).toHaveValue('My Day');
+  await expect(page.locator('#empty')).toContainText('Nothing in My Day yet');
+  await addTask(page, 'Water the plants');
+  await addTask(page, 'Call the bank');
+  expect(await titles(page)).toEqual(['Call the bank', 'Water the plants']);
+  await expect(nav(page, 'My Day').locator('.nav-count')).toHaveText('2');
+  await expect(nav(page, 'Tasks').locator('.nav-count')).toHaveText('2');
+  await expect(nav(page, 'Important').locator('.nav-count')).toHaveText('');
+
+  await saved(page);
+  await page.reload();
+  await page.waitForSelector('html.ready');
+  expect(await titles(page)).toEqual(['Call the bank', 'Water the plants']);
+});
+
+test('completing a task moves it under Completed, which can be collapsed', async ({ page }) => {
+  await addTask(page, 'One');
+  await addTask(page, 'Two');
+  await row(page, 'One').getByRole('checkbox').click();
+  await expect(row(page, 'One')).toHaveClass(/completed/);
+  const toggle = page.locator('.group-toggle');
+  await expect(toggle).toContainText('Completed');
+  await expect(toggle.locator('.group-count')).toHaveText('1');
+  expect(await titles(page)).toEqual(['Two', 'One']);
+  await expect(nav(page, 'My Day').locator('.nav-count')).toHaveText('1');
+
+  await toggle.click();
+  await expect(row(page, 'One')).toHaveCount(0);
+  await page.reload();
+  await page.waitForSelector('html.ready');
+  await expect(page.locator('.group-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('.group-toggle').click();
+  await row(page, 'One').getByRole('checkbox').click();
+  await expect(page.locator('.group-toggle')).toHaveCount(0);
+  expect(await titles(page)).toEqual(['Two', 'One']);
+});
+
+test('starred tasks show in Important', async ({ page }) => {
+  await addTask(page, 'Ordinary');
+  await addTask(page, 'Urgent');
+  await row(page, 'Urgent').locator('.star').click();
+  await nav(page, 'Important').click();
+  await expect(page.locator('#view-title')).toHaveValue('Important');
+  expect(await titles(page)).toEqual(['Urgent']);
+  await addTask(page, 'Added here');
+  await expect(row(page, 'Added here').locator('.star')).toHaveAttribute('aria-pressed', 'true');
+  await row(page, 'Urgent').locator('.star').click();
+  await expect(row(page, 'Urgent')).toHaveCount(0);
+});
+
+test('lists can be created, renamed and deleted', async ({ page }) => {
+  await page.click('#btn-new-list');
+  const title = page.locator('#view-title');
+  await expect(title).toBeFocused();
+  await page.keyboard.type('Groceries');
+  await page.keyboard.press('Enter');
+  await expect(nav(page, 'Groceries')).toHaveAttribute('aria-current', 'page');
+  await addTask(page, 'Milk');
+  await expect(nav(page, 'Groceries').locator('.nav-count')).toHaveText('1');
+  await expect(row(page, 'Milk').locator('.task-meta')).toHaveText('');
+
+  await title.fill('Shopping');
+  await title.press('Enter');
+  await expect(nav(page, 'Shopping')).toBeVisible();
+  await nav(page, 'Tasks').click();
+  await expect(row(page, 'Milk')).toHaveCount(0);
+  await expect(title).toHaveJSProperty('readOnly', true);
+
+  await nav(page, 'Shopping').click();
+  page.once('dialog', (d) => {
+    expect(d.message()).toContain('"Shopping" and the task in it');
+    d.accept();
+  });
+  await page.click('#btn-delete-list');
+  await expect(nav(page, 'Shopping')).toHaveCount(0);
+  await expect(title).toHaveValue('My Day');
+  await page.goto('/#/v/planned');
+  await expect(page.locator('#empty')).toBeVisible();
+});
+
+test('task details: steps, My Day, due date, list, note, delete', async ({ page }) => {
+  await page.click('#btn-new-list');
+  await page.keyboard.type('Trips');
+  await page.keyboard.press('Enter');
+  await nav(page, 'Tasks').click();
+  await addTask(page, 'Plan trip');
+  await row(page, 'Plan trip').locator('.task-body').click();
+  const detail = page.locator('#detail');
+  await expect(detail).toBeVisible();
+  await expect(page.locator('#d-title')).toHaveValue('Plan trip');
+  await expect(page.locator('#d-created')).toHaveText('Created just now');
+
+  // Title
+  await page.fill('#d-title', 'Plan the trip');
+  await page.press('#d-title', 'Enter');
+  await expect(row(page, 'Plan the trip')).toBeVisible();
+
+  // Steps
+  for (const step of ['Flights', 'Hotel']) {
+    await page.fill('#d-new-step', step);
+    await page.press('#d-new-step', 'Enter');
+  }
+  await expect(page.locator('#d-steps .step')).toHaveCount(2);
+  await page.locator('#d-steps .step').first().getByRole('checkbox').click();
+  await expect(row(page, 'Plan the trip').locator('.task-meta')).toContainText('1 of 2');
+  await page.locator('#d-steps .step').nth(1).locator('.step-delete').click();
+  await expect(row(page, 'Plan the trip').locator('.task-meta')).toContainText('1 of 1');
+
+  // My Day
+  await page.click('#d-myday');
+  await expect(page.locator('#d-myday-label')).toHaveText('Added to My Day');
+  await expect(row(page, 'Plan the trip').locator('.task-meta')).toContainText('My Day');
+  await page.click('#d-myday-clear');
+  await expect(page.locator('#d-myday-label')).toHaveText('Add to My Day');
+
+  // Due date
+  await page.click('#d-due-chips button[data-days="1"]');
+  await expect(page.locator('#d-due-label')).toHaveText('Due Tomorrow');
+  await expect(nav(page, 'Planned').locator('.nav-count')).toHaveText('1');
+  await page.fill('#d-due', '2020-01-15');
+  await expect(page.locator('#d-due-label')).toHaveText('Due Wed, Jan 15, 2020');
+  await expect(page.locator('#d-due-row')).toHaveClass(/overdue/);
+  await page.click('#d-due-clear');
+  await expect(page.locator('#d-due-label')).toHaveText('Add due date');
+
+  // Note: saved without leaving the field
+  await page.fill('#d-note', 'Check passport expiry');
+  await expect(row(page, 'Plan the trip').locator('.task-meta')).toContainText('Note');
+
+  // Move to another list: the view follows the task
+  await page.selectOption('#d-list', { label: 'Trips' });
+  await expect(page.locator('#view-title')).toHaveValue('Trips');
+  await expect(detail).toBeVisible();
+  await expect(row(page, 'Plan the trip')).toBeVisible();
+
+  // Everything is still there after a reload
+  await saved(page);
+  await page.reload();
+  await page.waitForSelector('html.ready');
+  await expect(page.locator('#d-title')).toHaveValue('Plan the trip');
+  await expect(page.locator('#d-note')).toHaveValue('Check passport expiry');
+  await expect(page.locator('#d-steps .step-title')).toHaveValue('Flights');
+
+  // Escape closes the panel; delete removes the task
+  await page.locator('.main-scroll').click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press('Escape');
+  await expect(detail).toBeHidden();
+  await row(page, 'Plan the trip').locator('.task-body').click();
+  page.once('dialog', (d) => d.accept());
+  await page.click('#d-delete');
+  await expect(detail).toBeHidden();
+  await expect(row(page, 'Plan the trip')).toHaveCount(0);
+});
+
+test('Planned groups tasks by when they are due', async ({ page }) => {
+  await page.evaluate(() => {
+    const { store } = window.__todo;
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    store.addTask({ title: 'Next month', dueDate: day(30) });
+    store.addTask({ title: 'Late', dueDate: day(-3) });
+    store.addTask({ title: 'Tomorrow thing', dueDate: day(1) });
+    store.addTask({ title: 'No date' });
+  });
+  await nav(page, 'Planned').click();
+  await expect(page.locator('#tasks > li')).toHaveText([/Earlier/, /Late/, /Tomorrow/, /Tomorrow thing/, /Later/, /Next month/]);
+  await expect(row(page, 'Late').locator('.overdue')).toBeVisible();
+  await addTask(page, 'Due now');
+  await expect(page.locator('#tasks > li').nth(2)).toHaveText('Today');
+  await expect(row(page, 'Due now').locator('.task-meta')).toContainText('Today');
+});
+
+test('search finds tasks by title, note and step', async ({ page }) => {
+  await page.evaluate(() => {
+    const { store } = window.__todo;
+    store.addTask({ title: 'Buy milk' });
+    store.addTask({ title: 'Errands', note: 'Milk, eggs' });
+    store.addStep(store.addTask({ title: 'Baking' }), 'Warm the milk');
+    store.addTask({ title: 'Unrelated' });
+  });
+  await page.click('#nav-search');
+  await expect(page.locator('#search-input')).toBeFocused();
+  await expect(page.locator('#add-task')).toBeHidden();
+  await expect(page.locator('#empty')).toContainText('Type to search');
+  await page.keyboard.type('milk');
+  await expect(page.locator('#tasks li.task')).toHaveCount(3);
+  await page.keyboard.type('shake');
+  await expect(page.locator('#empty')).toHaveText('No tasks match your search.');
+  await page.fill('#search-input', 'eggs');
+  await row(page, 'Errands').locator('.task-body').click();
+  await expect(page.locator('#d-note')).toHaveValue('Milk, eggs');
+  await expect(page.locator('#search-input')).toHaveValue('eggs');
+});
+
+test('tasks can be dragged to reorder and onto another list', async ({ page }) => {
+  await page.click('#btn-new-list');
+  await page.keyboard.type('Later');
+  await page.keyboard.press('Enter');
+  await nav(page, 'Tasks').click();
+  for (const t of ['C', 'B', 'A']) await addTask(page, t);
+  expect(await titles(page)).toEqual(['A', 'B', 'C']);
+
+  await row(page, 'C').dragTo(row(page, 'A'), { targetPosition: { x: 200, y: 5 } });
+  await expect.poll(() => titles(page)).toEqual(['C', 'A', 'B']);
+  await row(page, 'C').dragTo(row(page, 'B'), { targetPosition: { x: 200, y: 50 } });
+  await expect.poll(() => titles(page)).toEqual(['A', 'B', 'C']);
+
+  await row(page, 'B').dragTo(nav(page, 'Later'));
+  await expect.poll(() => titles(page)).toEqual(['A', 'C']);
+  await expect(nav(page, 'Later').locator('.nav-count')).toHaveText('1');
+  await row(page, 'A').dragTo(nav(page, 'Important'));
+  await expect(row(page, 'A').locator('.star')).toHaveAttribute('aria-pressed', 'true');
+
+  await saved(page);
+  await page.reload();
+  await page.waitForSelector('html.ready');
+  expect(await titles(page)).toEqual(['A', 'C']);
+});
+
+test('lists can be dragged to reorder', async ({ page }) => {
+  await page.evaluate(() => { for (const n of ['One', 'Two', 'Three']) window.__todo.store.createList(n); });
+  const names = () => page.locator('#user-lists .nav-name').allTextContents();
+  await expect.poll(names).toEqual(['One', 'Two', 'Three']);
+  await page.locator('#user-lists li', { hasText: 'Three' }).dragTo(page.locator('#user-lists li', { hasText: 'One' }), { targetPosition: { x: 100, y: 4 } });
+  await expect.poll(names).toEqual(['Three', 'One', 'Two']);
+});
+
+test('on a phone the lists, a list and a task are separate screens', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 });
+  await page.evaluate(() => window.__todo.store.addTask({ title: 'Pocket task' }));
+  const sidebar = page.locator('.sidebar');
+  const main = page.locator('.main');
+  const detail = page.locator('#detail');
+  await expect(sidebar).toBeVisible();
+  await expect(main).toBeHidden();
+
+  await nav(page, 'Tasks').click();
+  await expect(main).toBeVisible();
+  await expect(sidebar).toBeHidden();
+  await row(page, 'Pocket task').locator('.task-body').click();
+  await expect(detail).toBeVisible();
+  await expect(main).toBeHidden();
+
+  await page.click('#d-close');
+  await expect(main).toBeVisible();
+  await page.goBack(); // back to the task
+  await expect(detail).toBeVisible();
+  await page.goBack();
+  await page.click('.main .back');
+  await expect(sidebar).toBeVisible();
+  await page.click('#btn-new-list');
+  await expect(main).toBeVisible();
+  await expect(page.locator('#view-title')).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('links to things that no longer exist fall back sensibly', async ({ page }) => {
+  await page.goto('/#/v/no-such-list');
+  await expect(page.locator('#view-title')).toHaveValue('My Day');
+  expect(new URL(page.url()).hash).toBe('#/');
+  await page.goto('/#/v/inbox/t/no-such-task');
+  await expect(page.locator('#view-title')).toHaveValue('Tasks');
+  await expect(page.locator('#detail')).toBeHidden();
+  expect(new URL(page.url()).hash).toBe('#/v/inbox');
+});
+
+test('two tabs stay in step', async ({ page, context }) => {
+  const other = await context.newPage();
+  await open(other);
+  await addTask(page, 'From the first tab');
+  await expect(row(other, 'From the first tab')).toBeVisible();
+  await row(other, 'From the first tab').getByRole('checkbox').click();
+  await expect(row(page, 'From the first tab')).toHaveClass(/completed/);
+});
+
+test('a backup can be exported and imported into another browser', async ({ page, browser }, testInfo) => {
+  await addTask(page, 'Carry me over');
+  await row(page, 'Carry me over').locator('.star').click();
+  await page.click('#btn-settings');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#btn-export')]);
+  expect(download.suggestedFilename()).toMatch(/^todo-alternative-\d{4}-\d\d-\d\d\.json$/);
+  const file = testInfo.outputPath('backup.json');
+  await download.saveAs(file);
+  expect(JSON.parse(await readFile(file, 'utf8')).format).toBe('todo-alternative-export');
+
+  const context = await browser.newContext();
+  const fresh = await context.newPage();
+  await open(fresh, '#/v/important');
+  await expect(fresh.locator('#tasks li.task')).toHaveCount(0);
+  await fresh.click('#btn-settings');
+  await fresh.setInputFiles('#import-file', file);
+  await expect(fresh.locator('#import-result')).toContainText('1 item was added');
+  await fresh.setInputFiles('#import-file', file);
+  await expect(fresh.locator('#import-result')).toContainText('already here');
+  await fresh.setInputFiles('#import-file', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"hello": 1}') });
+  await expect(fresh.locator('#import-result')).toContainText('Could not import');
+  await fresh.click('.dialog-close button');
+  await expect(row(fresh, 'Carry me over')).toBeVisible();
+  await context.close();
+});
+
+test('the app opens and works with no network', async ({ page, context }) => {
+  await open(page, '?sw');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await addTask(page, 'Written online');
+  await saved(page);
+
+  await context.setOffline(true);
+  await page.reload();
+  await page.waitForSelector('html.ready');
+  await expect(row(page, 'Written online')).toBeVisible();
+  await addTask(page, 'Written offline');
+  await row(page, 'Written offline').locator('.task-body').click();
+  await expect(page.locator('#d-title')).toHaveValue('Written offline');
+  page.errors.length = 0; // failed background refreshes are logged by the browser
+});
