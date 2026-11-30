@@ -21,7 +21,7 @@ test('the service worker caches exactly the files the app is made of', async () 
   const manifest = JSON.parse(await readFile(`${root}manifest.webmanifest`, 'utf8'));
   const html = await readFile(`${root}index.html`, 'utf8');
   for (const icon of manifest.icons) onDisk.push(icon.src);
-  for (const [, href] of html.matchAll(/href="(icons\/[^"]+)"/g)) onDisk.push(href);
+  for (const [, href] of html.matchAll(/href="(favicon\.ico|icons\/[^"]+)"/g)) onDisk.push(href);
   assert.deepEqual([...listed].sort(), [...new Set(onDisk)].sort());
 });
 

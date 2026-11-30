@@ -4,6 +4,7 @@
 *
 !index.html
 !manifest.webmanifest
+!favicon.ico
 !sw.js
 !css/
 !js/

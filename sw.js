@@ -8,13 +8,13 @@
 // against what is on disk. Change CACHE when a file is removed or renamed, to
 // drop the old copies.
 
-const CACHE = 'todo-alternative-v1';
+const CACHE = 'todo-alternative-v2';
 
 const ASSETS = [
   './',
   'manifest.webmanifest',
+  'favicon.ico',
   'css/style.css',
-  'icons/icon.svg',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',

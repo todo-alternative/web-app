@@ -15,8 +15,8 @@ npm start            # tiny Node static server (tools/serve.mjs), nothing to ins
 ```
 
 Any static file server works. To deploy, copy `index.html`,
-`manifest.webmanifest`, `sw.js`, `css/`, `js/`, `icons/` and `vendor/` to a
-static host. It must be served over https for offline use and installing to
+`manifest.webmanifest`, `favicon.ico`, `sw.js`, `css/`, `js/`, `icons/` and
+`vendor/` to a static host. It must be served over https for offline use and installing to
 work.
 
 Or deploy it as a container with [stack](https://github.com/bozemanpass/stack).
@@ -172,5 +172,7 @@ That server also works for trying sync by hand: storage address
   on there.
 - Once deployed, the service worker serves the cached app and updates it in the
   background, so a new version appears the second time the app is opened.
-- After changing `icons/*.svg`, run `node tools/make-icons.mjs` to regenerate
-  the PNGs.
+- **The icon** is `tools/icon-source.png`: a square picture of the mark on a
+  white background. Every icon the app uses, including `favicon.ico`, is made
+  from it by `node tools/make-icons.mjs`. Replace the file and run that to
+  change the icon.
