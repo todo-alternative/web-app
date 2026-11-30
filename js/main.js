@@ -61,6 +61,7 @@ const stopAsking = store.subscribe(({ origin }) => {
 
 let query = '';
 let state = null;
+let renameOnShow = null; // id of a list just created, until it is on screen
 
 function go(hash, { replace = false } = {}) {
   if (replace) {
@@ -112,6 +113,12 @@ function render() {
   sidebar.update(state);
   taskList.update(state);
   detail.update(task, state);
+
+  if (renameOnShow && route.viewId === renameOnShow) {
+    renameOnShow = null;
+    viewTitle.focus();
+    viewTitle.select();
+  }
 }
 
 addEventListener('hashchange', render);
@@ -154,13 +161,11 @@ $('btn-delete-list').addEventListener('click', () => {
 });
 
 $('btn-new-list').addEventListener('click', () => {
-  const id = store.createList('Untitled list');
-  go(viewHref(id));
-  // Ready to type the name, once the new view is showing.
-  setTimeout(() => {
-    viewTitle.focus();
-    viewTitle.select();
-  });
+  // Show the new list with its name ready to be typed over. The focus is
+  // moved by render(), once that list is the one showing: doing it here, or
+  // on a timer, could act on the previous view's title instead.
+  renameOnShow = store.createList('Untitled list');
+  go(viewHref(renameOnShow));
 });
 
 // ---------------------------------------------------------------- add task

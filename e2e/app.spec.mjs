@@ -14,6 +14,17 @@ async function addTask(page, title) {
   await expect(row(page, title)).toBeVisible();
 }
 
+// Create a list and name it. The title field takes the focus once the new
+// list is showing; typing before then would go nowhere.
+async function newList(page, name) {
+  await page.click('#btn-new-list');
+  await expect(page.locator('#view-title')).toBeFocused();
+  await expect(page.locator('#view-title')).toHaveValue('Untitled list');
+  await page.keyboard.type(name);
+  await page.keyboard.press('Enter');
+  await expect(nav(page, name)).toHaveAttribute('aria-current', 'page');
+}
+
 const row = (page, title) => page.locator('#tasks li.task', { has: page.getByText(title, { exact: true }) });
 const titles = (page) => page.locator('#tasks .task-title').allTextContents();
 const nav = (page, name) => page.locator('.sidebar .nav-item', { has: page.getByText(name, { exact: true }) });
@@ -83,12 +94,8 @@ test('starred tasks show in Important', async ({ page }) => {
 });
 
 test('lists can be created, renamed and deleted', async ({ page }) => {
-  await page.click('#btn-new-list');
   const title = page.locator('#view-title');
-  await expect(title).toBeFocused();
-  await page.keyboard.type('Groceries');
-  await page.keyboard.press('Enter');
-  await expect(nav(page, 'Groceries')).toHaveAttribute('aria-current', 'page');
+  await newList(page, 'Groceries');
   await addTask(page, 'Milk');
   await expect(nav(page, 'Groceries').locator('.nav-count')).toHaveText('1');
   await expect(row(page, 'Milk').locator('.task-meta')).toHaveText('');
@@ -113,9 +120,7 @@ test('lists can be created, renamed and deleted', async ({ page }) => {
 });
 
 test('task details: steps, My Day, due date, list, note, delete', async ({ page }) => {
-  await page.click('#btn-new-list');
-  await page.keyboard.type('Trips');
-  await page.keyboard.press('Enter');
+  await newList(page, 'Trips');
   await nav(page, 'Tasks').click();
   await addTask(page, 'Plan trip');
   await row(page, 'Plan trip').locator('.task-body').click();
@@ -226,9 +231,7 @@ test('search finds tasks by title, note and step', async ({ page }) => {
 });
 
 test('tasks can be dragged to reorder and onto another list', async ({ page }) => {
-  await page.click('#btn-new-list');
-  await page.keyboard.type('Later');
-  await page.keyboard.press('Enter');
+  await newList(page, 'Later');
   await nav(page, 'Tasks').click();
   for (const t of ['C', 'B', 'A']) await addTask(page, t);
   expect(await titles(page)).toEqual(['A', 'B', 'C']);
