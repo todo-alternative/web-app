@@ -47,7 +47,8 @@ jobs:
         timeout-minutes: 10
       # The sync tests again, this time through a real S3 server (SeaweedFS)
       # rather than the stand-in, with the test credentials from
-      # e2e/seaweedfs-s3.json. The tests wait for the server to be ready.
+      # e2e/seaweedfs-s3.json. The tests wait until the server, which is still
+      # starting when this step returns, can actually store objects.
       - name: Start SeaweedFS
         id: seaweedfs
         run: >

@@ -44,10 +44,40 @@ async function createBucket() {
   throw new Error(`Could not create bucket: ${problem}`);
 }
 
-test.beforeAll(async () => {
+// A server that has only just started can answer requests before it is able
+// to store anything: a first write may fail, take many seconds, or (seen with
+// SeaweedFS in another project) be accepted and then not read back as written.
+// "Running", or answering HTTP, does not mean ready. The only test that does
+// is whether it returns what it was just given, so ask that until it does,
+// with a new object each time in case a failed one stays damaged.
+async function waitUntilWritable() {
+  let problem;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const key = `e2e-${run}-ready/probe-${attempt}-${Math.random().toString(36).slice(2)}`;
+    const content = `ready ${key}`;
+    try {
+      await admin.put(key, new TextEncoder().encode(content));
+      const back = await admin.get(key);
+      if (back && new TextDecoder().decode(back) === content) {
+        await admin.delete(key);
+        return;
+      }
+      problem = 'what was written did not read back the same';
+    } catch (err) {
+      problem = err.message;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error(`The S3 server never became ready: ${problem}`);
+}
+
+test.beforeAll(async ({}, testInfo) => {
   if (real) {
+    testInfo.setTimeout(120_000);
     endpoint = env.S3_TEST_ENDPOINT;
     await createBucket();
+    admin = new S3Client({ endpoint, region, bucket, ...credentials });
+    await waitUntilWritable();
   } else {
     fake = await startFakeS3({ credentials, sign: signRequest });
     endpoint = fake.url;
@@ -94,6 +124,9 @@ async function syncNow(page) {
   await page.evaluate(() => window.__todo.sync.syncNow());
 }
 
+// A first sync uploads everything and can take a while on a slow machine.
+const expectSynced = (page) => expect(page.locator('#sync-status')).toContainText('Synced', { timeout: 20_000 });
+
 const closeDialog = (page) => page.click('.dialog-close button');
 
 test('two devices sync through encrypted storage', async ({ browser }, testInfo) => {
@@ -105,7 +138,7 @@ test('two devices sync through encrypted storage', async ({ browser }, testInfo)
   await addTask(laptop, 'Renew passport');
   await addTask(laptop, 'Book flights');
   await setUpSync(laptop, folder);
-  await expect(laptop.locator('#sync-status')).toContainText('Synced');
+  await expectSynced(laptop);
   await expect(laptop.locator('#sync-where')).toContainText(`bucket ${bucket}, folder ${folder}`);
 
   // Get the setup code and join from the phone.
@@ -122,7 +155,7 @@ test('two devices sync through encrypted storage', async ({ browser }, testInfo)
   await expect(phone.locator('#sync-join .error')).toHaveText('That is not a setup code');
   await phone.fill('#sync-join [name="code"]', code);
   await phone.click('#sync-join [type="submit"]');
-  await expect(phone.locator('#sync-status')).toContainText('Synced');
+  await expectSynced(phone);
   await closeDialog(phone);
   await expect(row(phone, 'Renew passport')).toBeVisible();
   await expect(row(phone, 'Book flights')).toBeVisible();
@@ -174,7 +207,7 @@ test('sync can be stopped, and trouble later is flagged', async ({ browser }, te
   const page = await newDevice(browser);
   await addTask(page, 'Stays here');
   await setUpSync(page, folder);
-  await expect(page.locator('#sync-status')).toContainText('Synced');
+  await expectSynced(page);
   await closeDialog(page);
 
   // The storage becomes unreachable.
@@ -185,7 +218,7 @@ test('sync can be stopped, and trouble later is flagged', async ({ browser }, te
   await expect(page.locator('#sync-status')).toContainText('Could not sync');
   await page.unroute(`${endpoint}/**`);
   await page.click('#btn-sync-now');
-  await expect(page.locator('#sync-status')).toContainText('Synced');
+  await expectSynced(page);
   await expect(page.locator('#btn-settings')).not.toHaveClass(/attention/);
 
   page.once('dialog', (d) => d.accept());
@@ -209,7 +242,7 @@ test('a second tab picks up sync being set up, and only one tab syncs at a time'
   await second.goto('/#/v/inbox');
   await second.waitForSelector('html.ready');
   await setUpSync(first, folder);
-  await expect(first.locator('#sync-status')).toContainText('Synced');
+  await expectSynced(first);
   await expect.poll(() => second.evaluate(() => window.__todo.sync.enabled)).toBe(true);
 
   await addTask(second, 'From the second tab');
