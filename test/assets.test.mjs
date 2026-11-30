@@ -32,8 +32,8 @@ test('every listed asset exists', async () => {
   }
 });
 
-test('vendor/store-js matches the store-js repository', async (t) => {
+test('the vendored libraries match their repositories', async (t) => {
   const diff = await differences();
-  if (diff === null) return t.skip('store-js is not checked out next to this repository');
+  if (diff === null) return t.skip('the library repositories are not checked out next to this one');
   assert.deepEqual(diff, [], 'run: npm run vendor');
 });

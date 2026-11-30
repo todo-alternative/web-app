@@ -1,50 +1,73 @@
-// Copies the store library from its own repository into vendor/, so the app
-// stays a set of static files with no install or build step.
+// Copies the libraries this app uses from their own repositories into this
+// one, so the app stays a set of static files with no install or build step.
 //
-//   node tools/vendor.mjs           copy ../store-js/src to vendor/store-js
-//   node tools/vendor.mjs --check   exit 1 if vendor/store-js differs from it
+//   node tools/vendor.mjs           refresh the copies
+//   node tools/vendor.mjs --check   exit 1 if any copy differs from its source
 //
-// Set STORE_JS to use a checkout somewhere other than ../store-js.
-import { cp, readdir, readFile, rm } from 'node:fs/promises';
+// The repositories are expected next to this one. Set LIBS_DIR if they are
+// somewhere else.
+import { cp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-export const source = resolve(process.env.STORE_JS || join(root, '..', 'store-js'), 'src');
-export const target = join(root, 'vendor', 'store-js');
+const libs = resolve(process.env.LIBS_DIR || join(root, '..'));
 
-async function files(dir) {
+// [source, relative to the directory holding the repositories; copy, relative to this repository]
+export const COPIES = [
+  ['store-js/src', 'vendor/store-js'],
+  ['sync-s3-js/src', 'vendor/sync-s3-js'],
+  // Used only by the browser tests.
+  ['sync-s3-js/tools/fake-s3.mjs', 'e2e/vendor/fake-s3.mjs'],
+];
+
+async function files(path) {
+  if (!existsSync(path)) return [];
+  if ((await stat(path)).isFile()) return [''];
   const out = [];
-  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
-    if (entry.isFile()) out.push(relative(dir, join(entry.parentPath, entry.name)));
+  for (const entry of await readdir(path, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) out.push(relative(path, join(entry.parentPath, entry.name)));
   }
   return out.sort();
 }
 
-// Paths that differ between the two trees. null if the source is not there.
+// Files that differ between the sources and the copies, as paths in this
+// repository. null if none of the source repositories are there.
 export async function differences() {
-  if (!existsSync(source)) return null;
-  const [a, b] = await Promise.all([files(source), existsSync(target) ? files(target) : []]);
   const diff = [];
-  for (const f of new Set([...a, ...b])) {
-    if (!a.includes(f) || !b.includes(f)) diff.push(f);
-    else if (!(await readFile(join(source, f))).equals(await readFile(join(target, f)))) diff.push(f);
+  let found = false;
+  for (const [from, to] of COPIES) {
+    const source = join(libs, from);
+    const target = join(root, to);
+    if (!existsSync(source)) continue;
+    found = true;
+    const [a, b] = await Promise.all([files(source), files(target)]);
+    for (const f of new Set([...a, ...b])) {
+      const same = a.includes(f) && b.includes(f) && (await readFile(join(source, f))).equals(await readFile(join(target, f)));
+      if (!same) diff.push(join(to, f));
+    }
   }
-  return diff;
+  return found ? diff : null;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const diff = await differences();
   if (diff === null) {
-    console.error(`store-js not found at ${source}`);
+    console.error(`No library repositories found in ${libs}`);
     process.exit(1);
   }
   if (process.argv.includes('--check')) {
-    if (diff.length) console.error(`vendor/store-js is out of date:\n  ${diff.join('\n  ')}\nRun: npm run vendor`);
+    if (diff.length) console.error(`Vendored copies are out of date:\n  ${diff.join('\n  ')}\nRun: npm run vendor`);
     process.exit(diff.length ? 1 : 0);
   }
-  await rm(target, { recursive: true, force: true });
-  await cp(source, target, { recursive: true });
-  console.log(`vendor/store-js updated (${diff.length} file${diff.length === 1 ? '' : 's'} changed)`);
+  for (const [from, to] of COPIES) {
+    if (!existsSync(join(libs, from))) {
+      console.warn(`skipped ${to}: ${from} not found`);
+      continue;
+    }
+    await rm(join(root, to), { recursive: true, force: true });
+    await cp(join(libs, from), join(root, to), { recursive: true });
+  }
+  console.log(`Vendored copies updated (${diff.length} file${diff.length === 1 ? '' : 's'} changed)`);
 }

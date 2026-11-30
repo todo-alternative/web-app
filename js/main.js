@@ -1,4 +1,4 @@
-import { TodoStore, IndexedDBBackend, MemoryBackend } from '@todo-alternative/store';
+import { TodoStore, IndexedDBBackend, MemoryBackend, isMsTodoDump } from '@todo-alternative/store';
 import { $, setText, setValue } from './dom.js';
 import { hydrateIcons } from './icons.js';
 import { parseRoute, viewHref, taskHref } from './routes.js';
@@ -8,6 +8,8 @@ import { loadPrefs } from './prefs.js';
 import { createSidebar } from './sidebar.js';
 import { createTaskList } from './tasklist.js';
 import { createDetail } from './detail.js';
+import { createSyncUi } from './sync.js';
+import { createMsImportUi } from './msimport.js';
 
 const CHANNEL = 'todo-alternative';
 const HOME_VIEW = 'myday'; // what a wide screen shows beside the lists at #/
@@ -180,14 +182,18 @@ addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------- your data
 
 const settings = $('settings');
+const syncUi = await createSyncUi({ store });
+const msImportUi = createMsImportUi({ store });
 
 $('btn-settings').addEventListener('click', async () => {
   setText($('import-result'), '');
+  syncUi.opened();
+  msImportUi.opened();
   settings.showModal();
   const persisted = await navigator.storage?.persisted?.().catch(() => false);
   setText($('storage-status'), persisted
     ? 'This browser has agreed to keep the data until you remove it.'
-    : 'The browser may clear this data if it runs short of space, or if you clear your browsing data, so keep a backup of anything you would miss.');
+    : 'The browser may clear this data if it runs short of space, or if you clear your browsing data. Sync or a backup keeps a copy elsewhere.');
 });
 
 $('btn-export').addEventListener('click', () => {
@@ -205,7 +211,9 @@ $('import-file').addEventListener('change', async (e) => {
   e.target.value = '';
   if (!file) return;
   try {
-    const changed = store.importData(JSON.parse(await file.text()));
+    const data = JSON.parse(await file.text());
+    if (isMsTodoDump(data)) throw new Error('it is a Microsoft To Do export. Use "Import from Microsoft To Do" above for that.');
+    const changed = store.importData(data);
     setText($('import-result'), changed
       ? `Imported: ${changed} ${changed === 1 ? 'item was' : 'items were'} added or updated.`
       : 'Nothing to import: everything in that file is already here.');
@@ -227,4 +235,4 @@ if ('serviceWorker' in navigator && (!['localhost', '127.0.0.1'].includes(locati
 }
 
 // For the browser tests.
-window.__todo = { store, flushed: () => store.flushed() };
+window.__todo = { store, flushed: () => store.flushed(), sync: syncUi };

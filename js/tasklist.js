@@ -25,8 +25,13 @@ export function metaParts(store, task, state) {
   return parts;
 }
 
+// Years of completed tasks would be thousands of rows. Draw this many, and
+// more on request.
+const COMPLETED_STEP = 50;
+
 export function createTaskList({ store, el, emptyEl, prefs }) {
   let state = null;
+  let completedShown = COMPLETED_STEP;
 
   function items() {
     const { open, completed } = state.viewId === 'search' ? store.search(state.query) : store.tasksIn(state.viewId);
@@ -41,12 +46,17 @@ export function createTaskList({ store, el, emptyEl, prefs }) {
     if (completed.length) {
       const collapsed = prefs.get('hideCompleted');
       out.push({ key: 'h:completed', header: 'Completed', count: completed.length, collapsed });
-      if (!collapsed) for (const task of completed) out.push({ key: `t:${task.id}`, task });
+      if (!collapsed) {
+        for (const task of completed.slice(0, completedShown)) out.push({ key: `t:${task.id}`, task });
+        const more = completed.length - completedShown;
+        if (more > 0) out.push({ key: 'h:more', more });
+      }
     }
     return out;
   }
 
   function create(item) {
+    if ('more' in item) return h('li', { class: 'group' }, h('button', { class: 'group-more' }));
     if (!item.task) {
       return 'collapsed' in item
         ? h('li', { class: 'group' }, h('button', { class: 'group-toggle' }, icon('chevron'), h('span'), h('span', { class: 'group-count' })))
@@ -59,6 +69,10 @@ export function createTaskList({ store, el, emptyEl, prefs }) {
   }
 
   function update(li, item) {
+    if ('more' in item) {
+      setText(li.firstChild, `Show ${Math.min(item.more, COMPLETED_STEP * 2)} more of ${item.more.toLocaleString()} older completed tasks`);
+      return;
+    }
     if (!item.task) {
       if ('collapsed' in item) {
         const btn = li.firstChild;
@@ -102,6 +116,11 @@ export function createTaskList({ store, el, emptyEl, prefs }) {
   }
 
   el.addEventListener('click', (e) => {
+    if (e.target.closest('.group-more')) {
+      completedShown += COMPLETED_STEP * 2;
+      render();
+      return;
+    }
     if (e.target.closest('.group-toggle')) {
       prefs.set('hideCompleted', !prefs.get('hideCompleted'));
       render();
@@ -155,6 +174,7 @@ export function createTaskList({ store, el, emptyEl, prefs }) {
 
   return {
     update(next) {
+      if (next.viewId !== state?.viewId || next.query !== state?.query) completedShown = COMPLETED_STEP;
       state = next;
       render();
     },

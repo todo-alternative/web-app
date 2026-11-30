@@ -35,15 +35,54 @@ installed.
   back button moves between them. On a wide screen they sit side by side.
 - Works offline and can be installed (Add to Home Screen, or the install button
   in a desktop browser).
-- **Your data** (the ⋮ button): export a backup file, or import one. Importing
+- **Sync between devices** (the ⋮ button): through an S3-compatible bucket you
+  supply, encrypted on the device. See below.
+- **Import from Microsoft To Do** (also under ⋮): see below.
+- **Backup** (also under ⋮): export a backup file, or import one. Importing
   merges with what is already there.
 
 Tasks are stored in the browser's IndexedDB for the address the app is served
-from. They do not leave the device. Until sync exists, an exported backup is
-the only copy elsewhere, and a different browser, device or address starts
+from. Unless sync is set up they do not leave the device, an exported backup
+is the only copy elsewhere, and a different browser, device or address starts
 empty.
 
-Not yet: reminders, recurring tasks, list groups, attachments, sync.
+Not yet: reminders, recurring tasks, list groups, attachments.
+
+## Sync
+
+Under ⋮, **Set up sync** asks for the storage address, bucket and credentials,
+and creates the encryption secret. **Add another device** then shows a setup
+code; on the other device choose **I have a setup code** and paste it. The
+setup code is also the way back in if every device is lost, so keep a copy.
+
+The bucket must allow cross-origin requests from the address the app is served
+from. The [sync-s3-js README](../sync-s3-js/README.md) has the CORS settings,
+and [sync and encryption](../overview/docs/sync.md) explains how it works and
+what the storage can see.
+
+To try it locally without a real bucket, run the stand-in server from the
+sync-s3-js repository (`npm run fake-s3`, port 9000) and use
+`http://localhost:9000` as the storage address, with any bucket name and
+credentials. Two browser profiles (or a normal and a private window) act as
+two devices.
+
+## Importing from Microsoft To Do
+
+Under ⋮, **Import from Microsoft To Do** takes a file made from the To Do web
+app. The dialog has the steps and the text to paste: sign in at
+to-do.office.com on a computer, open the browser's developer console, paste a
+short script, and it downloads `microsoft-todo-export.json`. The script reads
+the copy of your tasks that the To Do page keeps in the browser; it sends
+nothing anywhere.
+
+Lists, tasks, notes, steps, importance, due dates, My Day and the order of
+everything come across. You choose how much completed history to bring.
+Repeat rules and reminders are stored with the task but do nothing yet. File
+attachments are not imported. Importing again later adds what is new and
+never changes what is already here.
+
+Why this route, and how the format was worked out, is in the overview
+repository's [decisions](../overview/docs/decisions.md).
 
 ## Layout
 
@@ -52,22 +91,24 @@ Not yet: reminders, recurring tasks, list groups, attachments, sync.
 | `index.html` | All the static markup, and the import map |
 | `js/main.js` | Start-up, navigation, and wiring the parts together |
 | `js/sidebar.js`, `js/tasklist.js`, `js/detail.js` | The three regions of the page |
+| `js/sync.js` | Sync: its configuration, running it, and its part of the Your data dialog |
+| `js/msimport.js` | The Import from Microsoft To Do part of the Your data dialog |
 | `js/routes.js` | The address-bar format (`#/v/<view>/t/<task>`) |
 | `js/dom.js` | The few DOM helpers everything uses |
 | `sw.js` | Service worker: offline cache |
-| `vendor/store-js/` | A copy of the [store-js](../store-js) library. Do not edit; see below |
+| `vendor/` | Copies of the [store-js](../store-js) and [sync-s3-js](../sync-s3-js) libraries. Do not edit; see below |
 | `tools/` | Development server, vendoring and icon scripts |
 
-## The store-js copy
+## The library copies
 
-The data layer lives in its own repository so other apps can use it. Because
-this app has no build step, it keeps a copy:
+The data layer and sync live in their own repositories so other apps can use
+them. Because this app has no build step, it keeps copies:
 
 ```sh
-npm run vendor       # copy ../store-js/src into vendor/store-js
+npm run vendor       # refresh vendor/ (and e2e/vendor/) from ../store-js and ../sync-s3-js
 ```
 
-Run that after changing `store-js`. `npm test` fails if the copy is out of
+Run that after changing either library. `npm test` fails if a copy is out of
 date.
 
 ## Tests
@@ -80,7 +121,23 @@ npx playwright install chromium   # once
 npm run test:e2e     # drives the real page in headless Chromium
 ```
 
-Playwright starts the server itself, on port 8124.
+Playwright starts the server itself, on port 8124. The sync tests start their
+own stand-in S3 server (`e2e/vendor/fake-s3.mjs`).
+
+The sync tests can also run through a real S3-compatible server, which CI does
+with [SeaweedFS](https://github.com/seaweedfs/seaweedfs):
+
+```sh
+docker run --rm -p 127.0.0.1:9100:8333 \
+  -v "$PWD/e2e/seaweedfs-s3.json:/etc/seaweedfs/s3.json:ro" \
+  chrislusf/seaweedfs server -s3 -s3.config=/etc/seaweedfs/s3.json
+
+S3_TEST_ENDPOINT=http://localhost:9100 S3_TEST_ACCESS_KEY=testaccesskey \
+  S3_TEST_SECRET_KEY=testsecretkey npx playwright test e2e/sync.spec.mjs
+```
+
+That server also works for trying sync by hand: storage address
+`http://localhost:9100`, any bucket name, and those two keys.
 
 ## Things to know when changing it
 

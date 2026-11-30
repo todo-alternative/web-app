@@ -12,7 +12,12 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
-    { "imports": { "@todo-alternative/store": "./vendor/store-js/index.js" } }
+    {
+      "imports": {
+        "@todo-alternative/store": "./vendor/store-js/index.js",
+        "@todo-alternative/sync-s3": "./vendor/sync-s3-js/index.js"
+      }
+    }
   </script>
 </head>
 <body data-pane="nav">
@@ -113,9 +118,97 @@
 
   <dialog id="settings" class="dialog" aria-labelledby="settings-title">
     <h2 id="settings-title">Your data</h2>
-    <p>Your tasks are stored in this browser, on this device. They are not sent anywhere.</p>
+    <p>Your tasks are stored in this browser, on this device.</p>
     <p id="storage-status" class="hint"></p>
-    <p>Export a backup file to keep a copy, or to move your tasks to another browser. Importing a backup merges it with what is already here.</p>
+
+    <h3>Sync between devices</h3>
+    <div id="sync-off">
+      <p>Keep your tasks the same on all your devices, through storage that you choose: Amazon S3, or anything compatible with it. Tasks are encrypted on your device before they are sent, so whoever runs the storage cannot read them.</p>
+      <div class="dialog-actions">
+        <button id="btn-sync-setup">Set up sync…</button>
+        <button id="btn-sync-join">I have a setup code…</button>
+      </div>
+    </div>
+
+    <form id="sync-setup" class="fields" autocomplete="off" hidden>
+      <label>Storage address<input name="endpoint" type="url" placeholder="https://s3.us-east-1.amazonaws.com" required></label>
+      <label>Region<input name="region" placeholder="us-east-1"></label>
+      <label>Bucket<input name="bucket" required></label>
+      <label>Folder in the bucket (optional)<input name="prefix" placeholder="todo"></label>
+      <label>Access key<input name="accessKeyId" required></label>
+      <label>Secret key<input name="secretAccessKey" type="password" required></label>
+      <label class="check-row"><input name="virtual" type="checkbox"> Put the bucket name in the host name (some Amazon regions need this)</label>
+      <p class="hint">The bucket has to accept requests from this site: allow this site's address in the bucket's CORS settings, for GET, PUT and DELETE.</p>
+      <p class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="submit">Start syncing</button>
+        <button type="button" data-cancel>Cancel</button>
+      </div>
+    </form>
+
+    <form id="sync-join" class="fields" autocomplete="off" hidden>
+      <label>Setup code from a device that is already syncing<textarea name="code" rows="4" required spellcheck="false"></textarea></label>
+      <p class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="submit">Join</button>
+        <button type="button" data-cancel>Cancel</button>
+      </div>
+    </form>
+
+    <div id="sync-on" hidden>
+      <p id="sync-status" role="status"></p>
+      <p id="sync-where" class="hint"></p>
+      <div class="dialog-actions">
+        <button id="btn-sync-now">Sync now</button>
+        <button id="btn-sync-code">Add another device…</button>
+        <button id="btn-sync-stop">Stop syncing on this device</button>
+      </div>
+      <div id="sync-code-box" hidden>
+        <p>On the other device, open this app, choose “I have a setup code”, and paste this:</p>
+        <textarea id="sync-code" rows="4" readonly spellcheck="false" aria-label="Setup code"></textarea>
+        <div class="dialog-actions"><button id="btn-sync-copy">Copy</button></div>
+        <p class="hint">Treat this code like a password: anyone who has it can read and change your tasks. Keep a copy somewhere safe as well. If you lose all your devices, it is the only way back to your synced tasks.</p>
+      </div>
+    </div>
+
+    <h3>Import from Microsoft To Do</h3>
+    <p>Bring your lists and tasks across from Microsoft To Do. Importing again later adds anything new and never changes what is already here.</p>
+    <details id="ms-how">
+      <summary>How to get your data out of To Do</summary>
+      <ol>
+        <li>On a computer, open <a href="https://to-do.office.com" target="_blank" rel="noopener">to-do.office.com</a> in Chrome, Edge or Firefox and sign in. Wait until your lists and tasks are showing.</li>
+        <li>Open the browser's developer tools (F12, or Ctrl+Shift+I; on a Mac, ⌥⌘I) and choose the Console tab.</li>
+        <li>Copy the text below, paste it into the console and press Enter. If the browser asks you to confirm that you want to paste, do as it says and paste again.</li>
+        <li>A file called <code>microsoft-todo-export.json</code> is downloaded. Choose it below.</li>
+      </ol>
+      <textarea id="ms-snippet" rows="5" readonly spellcheck="false" aria-label="Text to paste into the console"></textarea>
+      <div class="dialog-actions"><button id="btn-ms-copy">Copy</button></div>
+      <p class="hint">This reads the copy of your tasks that the To Do page keeps in your browser and saves it as a file on your computer. It sends nothing anywhere. The file holds all your tasks, so delete it once you have imported it.</p>
+    </details>
+    <div class="dialog-actions">
+      <button id="btn-ms-choose">Choose export file…</button>
+      <input id="ms-file" type="file" accept="application/json,.json" hidden>
+    </div>
+    <form id="ms-options" class="fields" hidden>
+      <p id="ms-summary"></p>
+      <label>Completed tasks to bring
+        <select name="history">
+          <option value="none">None</option>
+          <option value="30">From the last 30 days</option>
+          <option value="90" selected>From the last 3 months</option>
+          <option value="365">From the last year</option>
+          <option value="all">All of them</option>
+        </select>
+      </label>
+      <div class="dialog-actions">
+        <button type="submit">Import</button>
+        <button type="button" data-cancel>Cancel</button>
+      </div>
+    </form>
+    <p id="ms-result" class="hint" role="status"></p>
+
+    <h3>Backup</h3>
+    <p>Export a backup file to keep a copy, or to move your tasks by hand. Importing a backup merges it with what is already here.</p>
     <div class="dialog-actions">
       <button id="btn-export">Export backup</button>
       <button id="btn-import">Import backup…</button>
