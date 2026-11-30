@@ -1,0 +1,4 @@
+wrappers:
+  static-content:
+    ref: github.com/bozemanpass/stack-wrapper-static-content
+    hash: 05018a32b076dfd304eb90c522435306371698cb

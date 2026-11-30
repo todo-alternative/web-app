@@ -1,0 +1,11 @@
+# Container build context for the stack static-content wrapper (see stack/stack.yml):
+# everything in it is served, so allow only the app's own files. Keep this in step
+# with the list of what to deploy in the README, and with ASSETS in sw.js.
+*
+!index.html
+!manifest.webmanifest
+!sw.js
+!css/
+!js/
+!icons/
+!vendor/

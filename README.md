@@ -19,6 +19,26 @@ Any static file server works. To deploy, copy `index.html`,
 static host. It must be served over https for offline use and installing to
 work.
 
+Or deploy it as a container with [stack](https://github.com/bozemanpass/stack).
+The stack in `stack/` serves those same files with nginx via the `static-content`
+wrapper; `.dockerignore` limits the image to them:
+
+```sh
+stack build containers --stack ./stack
+stack init --stack ./stack --output todo-alternative-spec.yml --deploy-to compose --map-ports-to-host any-same
+stack deploy --spec-file todo-alternative-spec.yml --deployment-dir ./todo-alternative-deployment
+stack manage --dir ./todo-alternative-deployment start   # serves on port 80
+```
+
+Each push to `main` also publishes the image to GHCR
+(`.github/workflows/publish-images.yml`), so a deploy host running
+`stack prepare` pulls it rather than building.
+
+The container holds no data: tasks live in each user's browser, and sync goes
+from the browser straight to the user's bucket. Put it behind https (see
+above), and note that the address it is served from is the one to allow in a
+bucket's CORS settings.
+
 To try it from a phone on the same network: `HOST=0.0.0.0 npm start`. Over
 plain http the app works, but the browser will not let it work offline or be
 installed.
@@ -98,6 +118,7 @@ repository's [decisions](../overview/docs/decisions.md).
 | `sw.js` | Service worker: offline cache |
 | `vendor/` | Copies of the [store-js](../store-js) and [sync-s3-js](../sync-s3-js) libraries. Do not edit; see below |
 | `tools/` | Development server, vendoring and icon scripts |
+| `stack/`, `.dockerignore` | Packaging as a container for deployment with `stack` |
 
 ## The library copies
 
@@ -143,7 +164,9 @@ That server also works for trying sync by hand: storage address
 
 - **Adding, renaming or removing a file** the app loads: update the `ASSETS`
   list in `sw.js` (a test checks it), and change the `CACHE` name there if
-  something was removed or renamed.
+  something was removed or renamed. A new top-level file or directory also
+  needs allowing in `.dockerignore`, or the container will not serve it (a
+  test checks that too).
 - **The service worker is not registered on localhost**, so that you are never
   looking at cached files while developing. Add `?sw` to the address to turn it
   on there.

@@ -74,7 +74,11 @@ self.addEventListener('fetch', (event) => {
   const key = request.mode === 'navigate' ? new URL('./', self.registration.scope).href : request;
   event.respondWith(caches.open(CACHE).then(async (cache) => {
     const cached = await cache.match(key);
-    const fresh = fetch(request).then((response) => {
+    // 'no-cache': always check with the server, rather than let the browser's
+    // own cache answer with a copy it has guessed is still fresh. Static hosts
+    // often send no caching headers, and a mix of old and new files after an
+    // update would be worse than a slow one.
+    const fresh = fetch(request, { cache: 'no-cache' }).then((response) => {
       if (response.ok) cache.put(key, response.clone());
       return response;
     });

@@ -1,0 +1,6 @@
+services:
+  web-app:
+    image: todo-alternative/web-app:stack
+    restart: always
+    ports:
+      - 80 # @stack http-proxy /
