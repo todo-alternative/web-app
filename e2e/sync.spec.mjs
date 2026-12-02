@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { startFakeS3 } from './vendor/fake-s3.mjs';
 import { S3Client, signRequest, sha256Hex } from '../vendor/sync-s3-js/s3.js';
+import { decodeRecoveryKit } from '../vendor/sync-s3-js/config.js';
 
 // Two browser profiles stand in for two devices, syncing through an S3 server.
 //
@@ -112,13 +113,44 @@ async function addTask(page, title) {
   await expect(row(page, title)).toBeVisible();
 }
 
-async function setUpSync(page, folder, overrides = {}) {
+// Fills in the form and starts. If it works the recovery kit is shown, which
+// has to be acknowledged; resolves to the kit.
+async function setUpSync(page, folder, overrides = {}, { works = true } = {}) {
   await page.click('#btn-settings');
   await page.click('#btn-sync-setup');
-  const values = { endpoint, region, bucket, prefix: folder, ...credentials, ...overrides };
+  const values = { endpoint, region, bucket, prefix: folder, ...credentials, name: 'Laptop', ...overrides };
   for (const [name, value] of Object.entries(values)) await page.fill(`#sync-setup [name="${name}"]`, value);
   await page.click('#sync-setup [type="submit"]');
+  if (!works) return null;
+  await expect(page.locator('#sync-kit')).toBeVisible({ timeout: 20_000 });
+  const kit = await page.locator('#sync-kit-text').inputValue();
+  expect(kit).toMatch(/^todo-alternative-recovery-1\./);
+  await expect(page.locator('#btn-kit-done')).toBeDisabled();
+  await page.check('#sync-kit-saved');
+  await page.click('#btn-kit-done');
+  return kit;
 }
+
+async function setupCode(page) {
+  await page.click('#btn-sync-code');
+  await expect(page.locator('#sync-code-box')).toBeVisible();
+  const code = await page.locator('#sync-code').inputValue();
+  expect(code).toMatch(/^todo-alternative-sync-2\./);
+  return code;
+}
+
+// With the dialog open, on a device that is not syncing or has been removed.
+async function join(page, code, name) {
+  await page.locator('#btn-sync-join:visible, #btn-out-join:visible, #btn-sync-rejoin:visible').click();
+  await page.fill('#sync-join [name="code"]', code);
+  await page.fill('#sync-join [name="name"]', name);
+  await page.click('#sync-join [type="submit"]');
+  await expectSynced(page);
+}
+
+// The objects holding tasks, as against the records of which devices belong.
+const VAULT_OBJECT = /^\/[0-9a-f]{32}\/[0-9a-f-]{36}\/\d{10}$/;
+const taskObjects = async (folder) => (await stored(folder)).filter((k) => VAULT_OBJECT.test(k.slice(folder.length)));
 
 async function syncNow(page) {
   await page.evaluate(() => window.__todo.sync.syncNow());
@@ -141,10 +173,10 @@ test('two devices sync through encrypted storage', async ({ browser }, testInfo)
   await expectSynced(laptop);
   await expect(laptop.locator('#sync-where')).toContainText(`bucket ${bucket}, folder ${folder}`);
 
+  await expect(laptop.locator('#sync-where')).toContainText('This device is “Laptop”');
+
   // Get the setup code and join from the phone.
-  await laptop.click('#btn-sync-code');
-  const code = await laptop.locator('#sync-code').inputValue();
-  expect(code).toMatch(/^todo-alternative-sync-1\./);
+  const code = await setupCode(laptop);
   await closeDialog(laptop);
 
   await addTask(phone, 'Already on the phone');
@@ -153,7 +185,9 @@ test('two devices sync through encrypted storage', async ({ browser }, testInfo)
   await phone.fill('#sync-join [name="code"]', 'not a code');
   await phone.click('#sync-join [type="submit"]');
   await expect(phone.locator('#sync-join .error')).toHaveText('That is not a setup code');
+  await expect(phone.locator('#sync-join [name="name"]')).toHaveValue(/^Chrome on /);
   await phone.fill('#sync-join [name="code"]', code);
+  await phone.fill('#sync-join [name="name"]', 'Phone');
   await phone.click('#sync-join [type="submit"]');
   await expectSynced(phone);
   await closeDialog(phone);
@@ -164,7 +198,7 @@ test('two devices sync through encrypted storage', async ({ browser }, testInfo)
   // are made; the other side picks them up on its next check.
   await row(phone, 'Book flights').getByRole('checkbox').click();
   await addTask(phone, 'Buy travel adapter');
-  await expect.poll(async () => (await stored(folder)).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
+  await expect.poll(async () => (await taskObjects(folder)).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
   await syncNow(laptop);
   await expect(row(laptop, 'Buy travel adapter')).toBeVisible();
   await expect(row(laptop, 'Already on the phone')).toBeVisible();
@@ -180,11 +214,12 @@ test('two devices sync through encrypted storage', async ({ browser }, testInfo)
 
   // What the storage holds is unreadable.
   const keys = await stored(folder);
-  expect(keys.length).toBeGreaterThan(2);
+  expect((await taskObjects(folder)).length).toBeGreaterThan(2);
   for (const key of keys) {
-    expect(key.slice(folder.length)).toMatch(/^\/[0-9a-f]{32}\/[0-9a-f-]{36}\/\d{10}$/);
+    const name = key.slice(folder.length);
+    if (!VAULT_OBJECT.test(name)) expect(name).toMatch(/^\/[0-9a-f]{32}\/(epochs\/\d{10}-[0-9a-f]{16}|devices\/\d{10}-[0-9a-f]{16}\/[0-9a-f-]{36})$/);
     const text = Buffer.from(await admin.get(key)).toString('latin1');
-    for (const word of ['passport', 'flights', 'adapter', 'title']) expect(text).not.toContain(word);
+    for (const word of ['passport', 'flights', 'adapter', 'title', 'Laptop', 'Phone']) expect(text).not.toContain(word);
   }
   expect(laptop.errors).toEqual([]);
   expect(phone.errors).toEqual([]);
@@ -192,7 +227,7 @@ test('two devices sync through encrypted storage', async ({ browser }, testInfo)
 
 test('problems setting up are explained, and nothing is kept', async ({ browser }, testInfo) => {
   const page = await newDevice(browser);
-  await setUpSync(page, folderFor(testInfo, 'bad'), { secretAccessKey: 'wrong' });
+  await setUpSync(page, folderFor(testInfo, 'bad'), { secretAccessKey: 'wrong' }, { works: false });
   await expect(page.locator('#sync-setup .error')).toContainText('refused the access key or secret key');
   await page.fill('#sync-setup [name="endpoint"]', 'http://localhost:1');
   await page.click('#sync-setup [type="submit"]');
@@ -200,6 +235,7 @@ test('problems setting up are explained, and nothing is kept', async ({ browser 
   await page.reload();
   await page.waitForSelector('html.ready');
   expect(await page.evaluate(() => window.__todo.sync.enabled)).toBe(false);
+  expect(await page.evaluate(() => window.__todo.store.replica.getMeta('sync.device'))).toBeFalsy();
 });
 
 test('sync can be stopped, and trouble later is flagged', async ({ browser }, testInfo) => {
@@ -226,7 +262,7 @@ test('sync can be stopped, and trouble later is flagged', async ({ browser }, te
   await expect(page.locator('#btn-sync-setup')).toBeVisible();
   await closeDialog(page);
   const before = (await stored(folder)).length;
-  expect(before).toBe(1);
+  expect((await taskObjects(folder)).length).toBe(1);
   await addTask(page, 'Not sent anywhere');
   await page.reload();
   await page.waitForSelector('html.ready');
@@ -247,5 +283,143 @@ test('a second tab picks up sync being set up, and only one tab syncs at a time'
 
   await addTask(second, 'From the second tab');
   await Promise.all([syncNow(first), syncNow(second)]);
-  await expect.poll(async () => (await stored(folder)).length).toBe(1);
+  await expect.poll(async () => (await taskObjects(folder)).length).toBe(1);
+});
+
+test('a lost device is removed with the recovery kit, then shut out of the storage', async ({ browser }) => {
+  // A server of its own, so that its access keys can be changed.
+  const OLD = { accessKeyId: 'old-access-key', secretAccessKey: 'old-secret-key' };
+  const NEW = { accessKeyId: 'new-access-key', secretAccessKey: 'new-secret-key' };
+  const server = await startFakeS3({ credentials: [OLD], sign: signRequest });
+  try {
+    const [laptop, phone, tablet] = [await newDevice(browser), await newDevice(browser), await newDevice(browser)];
+    await addTask(laptop, 'From before');
+    const kit = await setUpSync(laptop, 'lost', { endpoint: server.url, ...OLD });
+    await expectSynced(laptop);
+    for (const [page, name] of [[phone, 'Phone'], [tablet, 'Tablet']]) {
+      const code = await setupCode(laptop);
+      await page.click('#btn-settings');
+      await join(page, code, name);
+      await closeDialog(page);
+      await laptop.click('#btn-sync-code');
+    }
+    await expect(row(tablet, 'From before')).toBeVisible();
+
+    // The tablet is lost. The laptop's list shows all three.
+    await laptop.click('#btn-sync-devices');
+    await expect(laptop.locator('#sync-device-list li')).toHaveText([/^Laptop \(this device, added /, /^Phone \(added .* by this device\)$/, /^Tablet \(added .* by this device\)$/]);
+    await laptop.click('#btn-devices-remove');
+    await laptop.fill('#sync-ask [name="kit"]', 'something else');
+    await laptop.click('#sync-ask [type="submit"]');
+    await expect(laptop.locator('#sync-ask .error')).toHaveText('That is not a recovery kit');
+    await laptop.fill('#sync-ask [name="kit"]', kit);
+    await laptop.click('#sync-ask [type="submit"]');
+    await expect(laptop.locator('#sync-keep-list input:disabled')).toHaveCount(1);
+    await laptop.locator('#sync-keep-list li', { hasText: 'Tablet' }).getByRole('checkbox').uncheck();
+    let asked = '';
+    laptop.once('dialog', (d) => { asked = d.message(); d.accept(); });
+    await laptop.click('#btn-keep-go');
+    await expect(laptop.locator('#sync-done-what')).toHaveText('Removed: Tablet.');
+    expect(asked).toContain('Remove Tablet?');
+
+    // The tablet finds out, and gets nothing more.
+    await syncNow(phone);
+    await syncNow(tablet);
+    await expect(tablet.locator('#btn-settings')).toHaveClass(/attention/);
+    await tablet.click('#btn-settings');
+    await expect(tablet.locator('#sync-out-why')).toContainText('This device has been removed from sync');
+    await closeDialog(tablet);
+
+    // A new access key for the storage, which the phone picks up.
+    server.accepted.push(NEW);
+    await laptop.click('#btn-done-key');
+    await laptop.fill('#sync-key [name="accessKeyId"]', NEW.accessKeyId);
+    await laptop.fill('#sync-key [name="secretAccessKey"]', 'mistyped');
+    await laptop.click('#sync-key [type="submit"]');
+    await expect(laptop.locator('#sync-key .error')).toContainText('refused the access key or secret key');
+    await laptop.fill('#sync-key [name="secretAccessKey"]', NEW.secretAccessKey);
+    await laptop.click('#sync-key [type="submit"]');
+    await expect(laptop.locator('#sync-key-done')).toBeVisible();
+
+    // A recovery kit with the new key, in exchange for the old one.
+    await laptop.click('#btn-kit-update');
+    await laptop.fill('#sync-ask [name="kit"]', kit);
+    await laptop.click('#sync-ask [type="submit"]');
+    await expect(laptop.locator('#sync-kit')).toBeVisible();
+    const newKit = await laptop.locator('#sync-kit-text').inputValue();
+    expect(decodeRecoveryKit(newKit).storage.accessKeyId).toBe(NEW.accessKeyId);
+    expect(decodeRecoveryKit(newKit).recovery).toEqual(decodeRecoveryKit(kit).recovery);
+    await laptop.check('#sync-kit-saved');
+    await laptop.click('#btn-kit-done');
+    await expect(laptop.locator('#sync-old-key')).toContainText('The old storage key still works');
+
+    await syncNow(phone);
+    server.accepted.splice(0, 1); // the old key is deleted at the provider
+    await syncNow(laptop);
+    await expect(laptop.locator('#sync-old-key')).toBeEmpty();
+    await closeDialog(laptop);
+    await addTask(laptop, 'After the tablet went');
+    await syncNow(laptop);
+    await syncNow(phone);
+    await expect(row(phone, 'After the tablet went')).toBeVisible();
+    await syncNow(tablet);
+    await expect(row(tablet, 'After the tablet went')).toHaveCount(0);
+
+    // Found again, the tablet is added like a new device.
+    await phone.click('#btn-settings');
+    const code = await setupCode(phone);
+    await tablet.click('#btn-settings');
+    await join(tablet, code, 'Tablet');
+    await closeDialog(tablet);
+    await expect(row(tablet, 'After the tablet went')).toBeVisible();
+    for (const page of [laptop, phone, tablet]) expect(page.errors).toEqual([]);
+  } finally {
+    await server.close();
+  }
+});
+
+test('the recovery kit gets a new device in when every other is gone', async ({ browser }, testInfo) => {
+  const folder = folderFor(testInfo, 'recover');
+  const laptop = await newDevice(browser);
+  await addTask(laptop, 'Only on the laptop and in the storage');
+  const kit = await setUpSync(laptop, folder);
+  await expectSynced(laptop);
+  await closeDialog(laptop);
+
+  const replacement = await newDevice(browser);
+  await replacement.click('#btn-settings');
+  await replacement.click('#btn-sync-recover');
+  await replacement.fill('#sync-recover [name="kit"]', kit.slice(0, -40));
+  await replacement.click('#sync-recover [type="submit"]');
+  await expect(replacement.locator('#sync-recover .error')).toHaveText('The code is incomplete or damaged');
+  await replacement.fill('#sync-recover [name="kit"]', kit);
+  await replacement.fill('#sync-recover [name="name"]', 'Replacement');
+  await replacement.click('#sync-recover [type="submit"]');
+  await expect(replacement.locator('#sync-keep-list li')).toHaveText([/^Laptop/]);
+  await replacement.locator('#sync-keep-list').getByRole('checkbox').uncheck();
+  replacement.once('dialog', (d) => d.accept());
+  await replacement.click('#btn-keep-go');
+  await expect(replacement.locator('#sync-done-what')).toHaveText('Removed: Laptop.');
+  await replacement.click('#sync-done [data-back]');
+  await expectSynced(replacement);
+  await expect(replacement.locator('#sync-where')).toContainText('This device is “Replacement”');
+  await closeDialog(replacement);
+  await expect(row(replacement, 'Only on the laptop and in the storage')).toBeVisible();
+
+  await syncNow(laptop);
+  await laptop.click('#btn-settings');
+  await expect(laptop.locator('#sync-out')).toBeVisible();
+  expect(replacement.errors).toEqual([]);
+  expect(laptop.errors).toEqual([]);
+});
+
+test('sync set up before devices had keys of their own has to be set up again', async ({ browser }) => {
+  const page = await newDevice(browser);
+  await page.evaluate(() => window.__todo.store.replica.setMeta('sync.config', { endpoint: 'https://s3.example.com', bucket: 'b', secret: 'x' }));
+  await page.reload();
+  await page.waitForSelector('html.ready');
+  await expect(page.locator('#btn-settings')).toHaveClass(/attention/);
+  await page.click('#btn-settings');
+  await expect(page.locator('#sync-notice')).toContainText('has to be set up again');
+  expect(await page.evaluate(() => window.__todo.sync.enabled)).toBe(false);
 });

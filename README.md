@@ -73,10 +73,31 @@ Not yet: reminders, recurring tasks, list groups, attachments.
 
 ## Sync
 
-Under ⋮, **Set up sync** asks for the storage address, bucket and credentials,
-and creates the encryption secret. **Add another device** then shows a setup
-code; on the other device choose **I have a setup code** and paste it. The
-setup code is also the way back in if every device is lost, so keep a copy.
+Under ⋮, **Set up sync** asks for the storage address, bucket and credentials
+and a name for the device, and then shows a **recovery kit**: a line of text
+to save somewhere off the device. It is shown once and not kept. **Add
+another device** shows a setup code, good for one device; on the other device
+choose **I have a setup code** and paste it.
+
+**Devices** lists the devices that sync. To remove one that is lost or
+stolen, choose **Remove a device** there and paste the recovery kit. The
+removed device gets nothing more, and is told so when it next tries to sync.
+It may still hold the storage's access key, so the app then asks for a new
+one (**Change storage key**), which the other devices pick up by themselves,
+and reminds you to delete the old key at the provider until it sees that it
+no longer works. After a key change, **Update my recovery kit** exchanges the
+saved kit for one holding the new key.
+
+If every device is lost, **I have a recovery kit** on a new device gets back
+in, and chooses which of the old devices keep syncing. A device that was
+removed, or was away while the key changed, is added again with a setup code.
+
+Sync set up with a version from before December 2026 (one secret shared by
+all devices) cannot be carried over: the app says so, and sync is set up
+again. The tasks on each device are untouched.
+
+[Removing a device](../overview/docs/device-revocation.md) explains how this
+works and what it can and cannot promise.
 
 The bucket must allow cross-origin requests from the address the app is served
 from. The [sync-s3-js README](../sync-s3-js/README.md) has the CORS settings,
@@ -114,7 +135,7 @@ repository's [decisions](../overview/docs/decisions.md).
 | `index.html` | All the static markup, and the import map |
 | `js/main.js` | Start-up, navigation, and wiring the parts together |
 | `js/sidebar.js`, `js/tasklist.js`, `js/detail.js` | The three regions of the page |
-| `js/sync.js` | Sync: its configuration, running it, and its part of the Your data dialog |
+| `js/sync.js` | Sync: its configuration, running it, and its part of the Your data dialog (set-up, the recovery kit, devices, removal, changing the storage key) |
 | `js/msimport.js` | The Import from Microsoft To Do part of the Your data dialog |
 | `js/routes.js` | The address-bar format (`#/v/<view>/t/<task>`) |
 | `js/dom.js` | The few DOM helpers everything uses |
