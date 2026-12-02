@@ -72,7 +72,7 @@ a { color: inherit; text-decoration: none; }
 .app { display: flex; height: 100dvh; }
 .sidebar { flex: none; width: 18.5rem; display: flex; flex-direction: column; background: var(--sidebar); border-right: 1px solid var(--border); }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.detail { flex: none; width: 23rem; display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--border); }
+.detail, .suggestions { flex: none; width: 23rem; display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid var(--border); }
 
 @media (min-width: 761px) {
   .main .back { display: none; }
@@ -185,6 +185,23 @@ a { color: inherit; text-decoration: none; }
 .add-btn:hover { background: var(--hover); }
 .add-task input:placeholder-shown + .add-btn { visibility: hidden; }
 
+/* ---------------------------------------------------------------- My Day suggestions */
+
+#btn-suggestions[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
+.suggest-prompt {
+  display: flex; align-items: center; gap: 0.5rem; flex: none; align-self: center;
+  margin-bottom: 0.75rem; padding: 0.6rem 1.25rem 0.6rem 1rem;
+  background: var(--heading); color: var(--surface); border-radius: 2rem; box-shadow: var(--shadow); font-weight: 600;
+}
+.suggest-prompt:hover { background: var(--text); }
+.suggestions-head { display: flex; align-items: center; flex: none; padding: 0.5rem 0.5rem 0.25rem 1.25rem; padding-top: calc(0.5rem + env(safe-area-inset-top)); }
+.suggestions-head h2 { flex: 1; margin: 0; font-size: 1.35rem; color: var(--heading); }
+.suggestions-scroll { flex: 1; overflow-y: auto; padding: 0 0.75rem 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+.suggestion .task-body { padding-right: 0.25rem; }
+.suggestion .add-myday { margin-right: 0.25rem; color: var(--accent); }
+.suggestions .empty { margin-top: 2rem; }
+.sheet-backdrop { display: none; }
+
 /* ---------------------------------------------------------------- task details */
 
 .detail-head { display: flex; align-items: center; gap: 0.5rem; flex: none; padding: 0.5rem; padding-top: calc(0.5rem + env(safe-area-inset-top)); background: var(--surface); }
@@ -266,6 +283,9 @@ button.row-btn:hover, label.row-btn:hover { background: var(--hover); }
   body:not([data-pane="nav"]) .sidebar,
   body:not([data-pane="list"]) .main,
   body:not([data-pane="detail"]) .detail { display: none; }
+  /* Suggestions are a sheet over the bottom of My Day. */
+  .suggestions { position: fixed; inset: auto 0 0; z-index: 5; width: auto; height: min(75dvh, 40rem); border: 0; border-radius: 12px 12px 0 0; box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.25); }
+  .suggesting .sheet-backdrop { display: block; position: fixed; inset: 0; z-index: 4; background: rgba(10, 15, 25, 0.45); }
   /* The lists screen is a menu here, not a marker of where you are. */
   .nav-item[aria-current] { background: none; font-weight: inherit; }
 }

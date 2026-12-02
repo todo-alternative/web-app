@@ -14,6 +14,7 @@ const PATHS = {
   note: '<path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14 3.5v5h5M9 13h6M9 16.5h6"/>',
   more: '<path class="dots" d="M12 5h.01M12 12h.01M12 19h.01"/>',
   chevron: '<path d="M6 9l6 6 6-6"/>',
+  bulb: '<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
   check: '<circle cx="12" cy="12" r="9.25"/><path d="M7.5 12.4l3 3 6-6.4"/>',
 };
 

@@ -208,6 +208,61 @@ test('Planned groups tasks by when they are due', async ({ page }) => {
   await expect(row(page, 'Due now').locator('.task-meta')).toContainText('Today');
 });
 
+test('My Day suggests unfinished tasks from yesterday, and tasks with dates', async ({ page }) => {
+  await page.evaluate(() => {
+    const { store } = window.__todo;
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    // Left in My Day yesterday: what another day's session would have written.
+    const left = store.addTask({ title: 'Left from yesterday' });
+    store.replica.commit([{ id: left, type: 'task', fields: { myDay: day(-1) } }]);
+    store.addTask({ title: 'Was late', dueDate: day(-2) });
+    for (let i = 1; i <= 9; i++) store.addTask({ title: `Due in ${i}`, dueDate: day(i) });
+  });
+  const pane = page.locator('#suggestions');
+  const srow = (title) => pane.locator('li.task', { has: page.getByText(title, { exact: true }) });
+
+  // An empty My Day offers them.
+  await page.click('#suggest-prompt');
+  await expect(pane).toBeVisible();
+  await expect(page.locator('#suggest-prompt')).toBeHidden();
+  await expect(page.locator('#s-list > li.group')).toHaveText(['Yesterday', 'Overdue', 'Upcoming', 'Show 2 more']);
+  await expect(srow('Left from yesterday').locator('.task-meta')).toHaveText('Tasks');
+  await expect(srow('Due in 7')).toBeVisible();
+  await expect(srow('Due in 8')).toHaveCount(0);
+  await page.click('.group-more');
+  await expect(srow('Due in 9')).toBeVisible();
+
+  await srow('Left from yesterday').locator('.add-myday').click();
+  await expect(row(page, 'Left from yesterday')).toBeVisible();
+  await expect(srow('Left from yesterday')).toHaveCount(0);
+  await expect(page.locator('#s-list > li.group').first()).toHaveText('Overdue');
+  await expect(pane.locator('.add-myday').first()).toBeFocused();
+
+  await srow('Was late').locator('.check').click();
+  await expect(srow('Was late')).toHaveCount(0);
+  await expect(page.locator('#s-list > li.group')).toHaveText(['Upcoming']);
+
+  // The header button closes them, and so does Escape.
+  await page.click('#btn-suggestions');
+  await expect(pane).toBeHidden();
+  await expect(page.locator('#suggest-prompt')).toBeHidden(); // My Day is not empty now
+  await page.click('#btn-suggestions');
+  await expect(pane).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pane).toBeHidden();
+  await nav(page, 'Tasks').click();
+  await expect(page.locator('#btn-suggestions')).toBeHidden();
+
+  // On a phone they are a sheet over My Day; tapping outside closes it.
+  await page.setViewportSize({ width: 400, height: 800 });
+  await page.goto('/#/v/myday/suggestions');
+  await expect(pane).toBeVisible();
+  await expect(page.locator('.main')).toBeVisible();
+  await page.mouse.click(200, 50);
+  await expect(pane).toBeHidden();
+  await expect(page.locator('#view-title')).toHaveValue('My Day');
+});
+
 test('search finds tasks by title, note and step', async ({ page }) => {
   await page.evaluate(() => {
     const { store } = window.__todo;

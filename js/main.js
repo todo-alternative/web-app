@@ -1,13 +1,14 @@
 import { TodoStore, IndexedDBBackend, MemoryBackend, isMsTodoDump } from '@todo-alternative/store';
 import { $, setText, setValue } from './dom.js';
 import { hydrateIcons } from './icons.js';
-import { parseRoute, viewHref, taskHref } from './routes.js';
+import { parseRoute, viewHref, taskHref, SUGGESTIONS_HREF } from './routes.js';
 import { viewInfo } from './views.js';
 import { formatLongDate } from './format.js';
 import { loadPrefs } from './prefs.js';
 import { createSidebar } from './sidebar.js';
 import { createTaskList } from './tasklist.js';
 import { createDetail } from './detail.js';
+import { createSuggestions } from './suggestions.js';
 import { createSyncUi } from './sync.js';
 import { createMsImportUi } from './msimport.js';
 
@@ -82,6 +83,8 @@ const detail = createDetail({
   },
 });
 
+const suggestions = createSuggestions({ store });
+
 const viewTitle = $('view-title');
 const searchInput = $('search-input');
 const newTask = $('new-task');
@@ -94,8 +97,9 @@ function render() {
   if (route.taskId && !task) return go(viewHref(route.viewId), { replace: true });
 
   const previous = state;
-  state = { viewId, taskId: task?.id ?? null, home: !route.viewId, query, today: store.today() };
+  state = { viewId, taskId: task?.id ?? null, home: !route.viewId, query, today: store.today(), suggestions: route.suggestions && !task };
   document.body.dataset.pane = task ? 'detail' : route.viewId ? 'list' : 'nav';
+  document.body.classList.toggle('suggesting', state.suggestions);
 
   const view = viewInfo(store, viewId);
   const searching = viewId === 'search';
@@ -106,6 +110,13 @@ function render() {
   setValue(viewTitle, view.name, { force: previous?.viewId !== viewId });
   setText($('view-subtitle'), viewId === 'myday' ? formatLongDate(state.today) : '');
   $('btn-delete-list').hidden = !view.custom;
+  const suggestBtn = $('btn-suggestions');
+  suggestBtn.hidden = viewId !== 'myday';
+  suggestBtn.setAttribute('href', state.suggestions ? viewHref('myday') : SUGGESTIONS_HREF);
+  suggestBtn.setAttribute('aria-expanded', String(state.suggestions));
+  // The moment suggestions help most: My Day is empty, as it is each morning.
+  $('suggest-prompt').hidden = viewId !== 'myday' || state.suggestions
+    || store.tasksIn('myday').open.length > 0 || store.suggestions().length === 0;
   $('add-task').hidden = searching;
   newTask.placeholder = viewId === 'planned' ? 'Add a task due today' : 'Add a task';
   if (searching && previous?.viewId !== 'search' && !task) searchInput.focus();
@@ -113,6 +124,7 @@ function render() {
   sidebar.update(state);
   taskList.update(state);
   detail.update(task, state);
+  suggestions.update(state);
 
   if (renameOnShow && route.viewId === renameOnShow) {
     renameOnShow = null;
@@ -182,6 +194,7 @@ addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented || $('settings').open) return;
   if (e.target.matches?.('input, textarea, select')) e.target.blur();
   else if (state.taskId) go(viewHref(state.home ? null : state.viewId));
+  else if (state.suggestions) go(viewHref('myday'));
 });
 
 // ---------------------------------------------------------------- your data

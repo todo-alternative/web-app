@@ -47,18 +47,32 @@
           <input id="search-input" class="view-title" type="search" placeholder="Search tasks" aria-label="Search tasks" autocomplete="off" hidden>
           <div id="view-subtitle" class="view-subtitle"></div>
         </div>
+        <a id="btn-suggestions" class="icon-btn" href="#/v/myday/suggestions" title="Suggestions" aria-label="Suggestions" aria-controls="suggestions" hidden><span data-icon="bulb"></span></a>
         <button id="btn-delete-list" class="icon-btn" title="Delete list" aria-label="Delete list" hidden><span data-icon="trash"></span></button>
       </header>
       <div class="main-scroll">
         <ul id="tasks" class="tasks"></ul>
         <p id="empty" class="empty" hidden></p>
       </div>
+      <a id="suggest-prompt" class="suggest-prompt" href="#/v/myday/suggestions" hidden><span data-icon="bulb"></span>Suggestions</a>
       <form id="add-task" class="add-task" autocomplete="off">
         <span data-icon="plus"></span>
         <input id="new-task" placeholder="Add a task" aria-label="Add a task" maxlength="500" enterkeyhint="done">
         <button type="submit" class="add-btn">Add</button>
       </form>
     </main>
+
+    <a id="sheet-backdrop" class="sheet-backdrop" href="#/v/myday" tabindex="-1" aria-hidden="true"></a>
+    <aside id="suggestions" class="suggestions" aria-labelledby="suggestions-title" hidden>
+      <header class="suggestions-head">
+        <h2 id="suggestions-title">Suggestions</h2>
+        <a id="s-close" class="icon-btn" href="#/v/myday" title="Close" aria-label="Close suggestions"><span data-icon="close"></span></a>
+      </header>
+      <div class="suggestions-scroll">
+        <ul id="s-list" class="tasks"></ul>
+        <p id="s-empty" class="empty" hidden>Nothing to suggest right now. Tasks left over from yesterday's My Day, tasks with a due date and tasks added in the last week show up here.</p>
+      </div>
+    </aside>
 
     <aside id="detail" class="detail" aria-label="Task details" hidden>
       <header class="detail-head">

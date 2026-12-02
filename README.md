@@ -46,6 +46,9 @@ installed.
 ## What it does
 
 - The built-in views My Day, Important, Planned and Tasks, plus your own lists.
+- Suggestions for My Day (the bulb button, or the Suggestions button when My
+  Day is empty): what was left over from yesterday, tasks that are overdue or
+  have a due date coming up, and tasks added in the last week.
 - Tasks with steps, a due date, a note and a star. Completed tasks collect
   under a collapsible heading.
 - Search across titles, notes and steps.

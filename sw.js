@@ -29,6 +29,7 @@ const ASSETS = [
   'js/prefs.js',
   'js/routes.js',
   'js/sidebar.js',
+  'js/suggestions.js',
   'js/sync.js',
   'js/tasklist.js',
   'js/views.js',
