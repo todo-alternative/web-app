@@ -139,9 +139,11 @@
     <h3>Sync between devices</h3>
     <div id="sync-off">
       <p>Keep your tasks the same on all your devices, through storage that you choose: Amazon S3, or anything compatible with it. Tasks are encrypted on your device before they are sent, so whoever runs the storage cannot read them.</p>
+      <p id="sync-notice" class="error" role="status"></p>
       <div class="dialog-actions">
         <button id="btn-sync-setup">Set up sync…</button>
         <button id="btn-sync-join">I have a setup code…</button>
+        <button id="btn-sync-recover">I have a recovery kit…</button>
       </div>
     </div>
 
@@ -153,6 +155,7 @@
       <label>Access key<input name="accessKeyId" required></label>
       <label>Secret key<input name="secretAccessKey" type="password" required></label>
       <label class="check-row"><input name="virtual" type="checkbox"> Put the bucket name in the host name (some Amazon regions need this)</label>
+      <label>A name for this device<input name="name" required maxlength="60"></label>
       <p class="hint">The bucket has to accept requests from this site: allow this site's address in the bucket's CORS settings, for GET, PUT and DELETE.</p>
       <p class="error" role="alert"></p>
       <div class="dialog-actions">
@@ -163,6 +166,7 @@
 
     <form id="sync-join" class="fields" autocomplete="off" hidden>
       <label>Setup code from a device that is already syncing<textarea name="code" rows="4" required spellcheck="false"></textarea></label>
+      <label>A name for this device<input name="name" required maxlength="60"></label>
       <p class="error" role="alert"></p>
       <div class="dialog-actions">
         <button type="submit">Join</button>
@@ -170,19 +174,115 @@
       </div>
     </form>
 
+    <form id="sync-recover" class="fields" autocomplete="off" hidden>
+      <p>Your recovery kit gets you back to your synced tasks on a new device, and lets you choose which of your other devices keep syncing.</p>
+      <label>Recovery kit<textarea name="kit" rows="4" required spellcheck="false"></textarea></label>
+      <label>A name for this device<input name="name" required maxlength="60"></label>
+      <p class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="submit">Continue</button>
+        <button type="button" data-cancel>Cancel</button>
+      </div>
+    </form>
+
+    <div id="sync-kit" hidden>
+      <p><strong>Save your recovery kit.</strong> It is the only way to remove a lost or stolen device, and the only way back to your synced tasks if you lose every device. It is not kept on this device and will not be shown again.</p>
+      <textarea id="sync-kit-text" rows="5" readonly spellcheck="false" aria-label="Recovery kit"></textarea>
+      <div class="dialog-actions">
+        <button id="btn-kit-copy">Copy</button>
+        <button id="btn-kit-download">Save as a file</button>
+      </div>
+      <p class="hint">Keep it in a password manager, or somewhere else that is safe and not on this device. Anyone who has it can read and take over your synced tasks.</p>
+      <label class="check-row"><input id="sync-kit-saved" type="checkbox"> I have saved my recovery kit</label>
+      <div class="dialog-actions"><button id="btn-kit-done" disabled>Done</button></div>
+    </div>
+
     <div id="sync-on" hidden>
       <p id="sync-status" role="status"></p>
       <p id="sync-where" class="hint"></p>
+      <p id="sync-old-key" class="error" role="status"></p>
       <div class="dialog-actions">
         <button id="btn-sync-now">Sync now</button>
         <button id="btn-sync-code">Add another device…</button>
+        <button id="btn-sync-devices">Devices…</button>
+        <button id="btn-sync-key">Change storage key…</button>
+        <button id="btn-sync-rejoin" hidden>Use a new setup code…</button>
         <button id="btn-sync-stop">Stop syncing on this device</button>
       </div>
       <div id="sync-code-box" hidden>
         <p>On the other device, open this app, choose “I have a setup code”, and paste this:</p>
         <textarea id="sync-code" rows="4" readonly spellcheck="false" aria-label="Setup code"></textarea>
         <div class="dialog-actions"><button id="btn-sync-copy">Copy</button></div>
-        <p class="hint">Treat this code like a password: anyone who has it can read and change your tasks. Keep a copy somewhere safe as well. If you lose all your devices, it is the only way back to your synced tasks.</p>
+        <p class="hint">This code is for one device. Until it has been used, treat it like a password: anyone who has it can read and change your tasks.</p>
+      </div>
+    </div>
+
+    <div id="sync-out" hidden>
+      <p id="sync-out-why" class="error" role="status"></p>
+      <p>Your tasks are still here. To sync this device again, add it from a device that is syncing: there, choose “Add another device”, and paste the setup code here.</p>
+      <div class="dialog-actions">
+        <button id="btn-out-join">I have a new setup code…</button>
+        <button id="btn-out-stop">Stop syncing on this device</button>
+      </div>
+    </div>
+
+    <div id="sync-devices" hidden>
+      <p>The devices that sync your tasks:</p>
+      <ul id="sync-device-list" class="device-list"></ul>
+      <p class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="btn-devices-remove">Remove a device…</button>
+        <button type="button" data-back>Back</button>
+      </div>
+    </div>
+
+    <form id="sync-ask" class="fields" autocomplete="off" hidden>
+      <p id="sync-ask-why"></p>
+      <label>Recovery kit<textarea name="kit" rows="4" required spellcheck="false"></textarea></label>
+      <p class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="submit">Continue</button>
+        <button type="button" data-back>Cancel</button>
+      </div>
+    </form>
+
+    <form id="sync-keep" class="fields" hidden>
+      <p id="sync-keep-why"></p>
+      <ul id="sync-keep-list" class="device-list"></ul>
+      <p class="hint">A device that is not ticked stops syncing and gets nothing more. It keeps the tasks it already has. A device added by one that is not ticked cannot be kept either, and is added again afterwards with a new setup code.</p>
+      <p class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="submit" id="btn-keep-go">Continue</button>
+        <button type="button" data-back>Cancel</button>
+      </div>
+    </form>
+
+    <div id="sync-done" hidden>
+      <p id="sync-done-what" role="status"></p>
+      <p id="sync-done-next"></p>
+      <div class="dialog-actions">
+        <button id="btn-done-key">Change the storage key now…</button>
+        <button type="button" data-back>Later</button>
+      </div>
+    </div>
+
+    <form id="sync-key" class="fields" autocomplete="off" hidden>
+      <p>After removing a device, make a new access key for the bucket at your storage provider and enter it here. Your other devices pick it up when they next sync. Once they have, delete the old key at the provider: until then the removed device can still reach the bucket.</p>
+      <label>New access key<input name="accessKeyId" required></label>
+      <label>New secret key<input name="secretAccessKey" type="password" required></label>
+      <p class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="submit">Use this key</button>
+        <button type="button" data-back>Cancel</button>
+      </div>
+    </form>
+
+    <div id="sync-key-done" hidden>
+      <p role="status">This device now uses the new key, and your other devices will pick it up when they next sync. When they have, delete the old key at your storage provider.</p>
+      <p>Your saved recovery kit still holds the old key. Get an updated one to save in its place:</p>
+      <div class="dialog-actions">
+        <button id="btn-kit-update">Update my recovery kit…</button>
+        <button type="button" data-back>Later</button>
       </div>
     </div>
 

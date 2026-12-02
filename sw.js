@@ -49,8 +49,11 @@ const ASSETS = [
   'vendor/sync-s3-js/bytes.js',
   'vendor/sync-s3-js/config.js',
   'vendor/sync-s3-js/crypto.js',
+  'vendor/sync-s3-js/device-sync.js',
   'vendor/sync-s3-js/engine.js',
+  'vendor/sync-s3-js/epochs.js',
   'vendor/sync-s3-js/index.js',
+  'vendor/sync-s3-js/keys.js',
   'vendor/sync-s3-js/memory-store.js',
   'vendor/sync-s3-js/s3.js',
 ];
