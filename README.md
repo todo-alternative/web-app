@@ -78,7 +78,8 @@ Under ⋮, **Set up sync** asks for the storage address, bucket and credentials
 and a name for the device, and then shows a **recovery kit**: a line of text
 to save somewhere off the device. It is shown once and not kept. **Add
 another device** shows a setup code, good for one device; on the other device
-choose **I have a setup code** and paste it.
+choose **I have a setup code** and paste it. The same code is shown as a QR
+code, which the Android app can scan instead (**Scan QR code**).
 
 **Devices** lists the devices that sync. To remove one that is lost or
 stolen, choose **Remove a device** there and paste the recovery kit. The
@@ -137,6 +138,7 @@ repository's [decisions](../overview/docs/decisions.md).
 | `js/main.js` | Start-up, navigation, and wiring the parts together |
 | `js/sidebar.js`, `js/tasklist.js`, `js/detail.js` | The three regions of the page |
 | `js/sync.js` | Sync: its configuration, running it, and its part of the Your data dialog (set-up, the recovery kit, devices, removal, changing the storage key) |
+| `js/qr.js` | A QR code encoder, for showing the setup code to a phone's camera. Our own, as the app takes no third-party code ([decision 19](../overview/docs/decisions.md)). `tools/make-qr-vectors.mjs` writes codes it draws to `test/qr-vectors.json`; `npm test` checks that file is current, and android-app's tests read every code in it with the decoder its scanner uses, so run android-app's `tools/update-vectors.sh` after it changes |
 | `js/msimport.js` | The Import from Microsoft To Do part of the Your data dialog |
 | `js/routes.js` | The address-bar format (`#/v/<view>/t/<task>`) |
 | `js/dom.js` | The few DOM helpers everything uses |

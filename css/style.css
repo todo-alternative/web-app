@@ -252,6 +252,10 @@ button.row-btn:hover, label.row-btn:hover { background: var(--hover); }
   display: block; width: 100%; margin-top: 0.2rem; padding: 0.5rem 0.6rem;
   background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius);
 }
+/* A QR code: large enough for a phone to read off the screen, and on white
+   whatever the theme, with the white margin readers need. */
+.qr { max-width: 26rem; margin: 0.5rem auto 0.75rem; border-radius: 6px; overflow: hidden; }
+.qr svg { display: block; width: 100%; height: auto; }
 .dialog textarea { resize: vertical; font-family: ui-monospace, monospace; font-size: 0.8rem; word-break: break-all; }
 .fields select { display: block; width: 100%; margin-top: 0.2rem; height: 2.4rem; padding: 0 0.5rem; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); }
 .dialog details { margin-bottom: 0.9rem; }

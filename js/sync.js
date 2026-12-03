@@ -13,6 +13,7 @@ import {
 } from '@todo-alternative/sync-s3';
 import { $, h, setText } from './dom.js';
 import { formatAgo } from './format.js';
+import { qrSvg } from './qr.js';
 
 const STORAGE_KEY = 'sync.storage'; // kept with the task data, in the store's storage
 const OLD_CONFIG_KEY = 'sync.config'; // from before devices had keys of their own
@@ -68,6 +69,12 @@ export async function createSyncUi({ store }) {
     'off', 'setup', 'join', 'recover', 'kit', 'on', 'out', 'devices', 'ask', 'keep', 'done', 'key', 'key-done',
   ].map((name) => [name, $(`sync-${name}`)]));
   const codeBox = $('sync-code-box');
+  // The code is as good as a password: not left in the page once out of sight.
+  const hideCode = () => {
+    codeBox.hidden = true;
+    $('sync-code').value = '';
+    $('sync-qr').replaceChildren();
+  };
 
   const isOut = () => removed(auto?.status.error);
   const home = () => show(pendingKit ? 'kit' : !device ? 'off' : isOut() ? 'out' : 'on');
@@ -106,7 +113,7 @@ export async function createSyncUi({ store }) {
 
   function show(name) {
     for (const [n, el] of Object.entries(panels)) el.hidden = n !== name;
-    codeBox.hidden = true;
+    hideCode();
     for (const el of document.querySelectorAll('#settings .error')) if (!el.id) setText(el, '');
     if (name === 'off') {
       setText($('sync-notice'), outdated
@@ -383,10 +390,13 @@ export async function createSyncUi({ store }) {
     });
   }
   $('btn-sync-code').addEventListener('click', async () => {
-    if (!codeBox.hidden) return void (codeBox.hidden = true);
+    if (!codeBox.hidden) return void hideCode();
     // A new code each time: each is for one device.
     try {
-      $('sync-code').value = await lock(() => device.setupCode());
+      const code = await lock(() => device.setupCode());
+      $('sync-code').value = code;
+      // The same text, for a phone's camera. (Our own markup, with no text in it.)
+      $('sync-qr').innerHTML = qrSvg(code);
       codeBox.hidden = false;
     } catch (err) {
       setText($('sync-status'), describeError(err));
