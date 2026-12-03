@@ -165,7 +165,10 @@ export function createTaskList({ store, el, emptyEl, prefs }) {
       const next = li.nextElementSibling;
       before = next?.matches('li.task:not(.completed)') ? next.dataset.id : null;
     }
-    store.moveTask(e.dataTransfer.getData(TASK_TYPE), { before });
+    // My Day has an order of its own, apart from each task's place in its list.
+    const id = e.dataTransfer.getData(TASK_TYPE);
+    if (state.viewId === 'myday') store.moveInMyDay(id, { before });
+    else store.moveTask(id, { before });
   });
   el.addEventListener('dragend', () => {
     clearDropMarks(el);
