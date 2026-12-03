@@ -135,7 +135,22 @@ async function setupCode(page) {
   await page.click('#btn-sync-code');
   await expect(page.locator('#sync-code-box')).toBeVisible();
   const code = await page.locator('#sync-code').inputValue();
+  // The same code as a picture, for a phone's camera.
+  await expect(page.locator('#sync-qr svg')).toBeVisible();
+  expect(await page.evaluate(async (text) => {
+    const made = document.createElement('div');
+    made.innerHTML = (await import('./js/qr.js')).qrSvg(text);
+    return made.innerHTML === document.querySelector('#sync-qr').innerHTML;
+  }, code)).toBe(true);
+  const box = await page.locator('#sync-qr').boundingBox();
+  expect(Math.abs(box.width - box.height)).toBeLessThan(2);
+  expect(box.width).toBeGreaterThan(300);
   expect(code).toMatch(/^todo-alternative-sync-2\./);
+  // Neither is left in the page once out of sight.
+  await page.click('#btn-sync-code');
+  await expect(page.locator('#sync-code-box')).toBeHidden();
+  expect(await page.locator('#sync-code').inputValue()).toBe('');
+  await expect(page.locator('#sync-qr svg')).toHaveCount(0);
   return code;
 }
 
@@ -301,7 +316,6 @@ test('a lost device is removed with the recovery kit, then shut out of the stora
       await page.click('#btn-settings');
       await join(page, code, name);
       await closeDialog(page);
-      await laptop.click('#btn-sync-code');
     }
     await expect(row(tablet, 'From before')).toBeVisible();
 

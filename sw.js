@@ -27,6 +27,7 @@ const ASSETS = [
   'js/main.js',
   'js/msimport.js',
   'js/prefs.js',
+  'js/qr.js',
   'js/routes.js',
   'js/sidebar.js',
   'js/suggestions.js',
