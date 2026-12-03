@@ -43,6 +43,9 @@ export function guessDeviceName(userAgent = navigator.userAgent) {
 }
 
 const nameOf = (device) => device.name || 'Unnamed device';
+// Oldest first. (The library gives devices that joined since the last removal
+// in the order of their ids, which means nothing to the user.)
+const inOrder = (devices) => [...devices].sort((a, b) => (a.addedAt ?? 0) - (b.addedAt ?? 0) || (a.id < b.id ? -1 : 1));
 const listNames = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 export async function createSyncUi({ store }) {
@@ -236,7 +239,7 @@ export async function createSyncUi({ store }) {
   submit(panels.recover, async (data) => {
     const kit = decodeRecoveryKit(data.get('kit'));
     const candidate = createDeviceSync({ replica, storage: kit.storage });
-    const devices = await lock(() => candidate.devices({ recovery: kit.recovery }));
+    const devices = inOrder(await lock(() => candidate.devices({ recovery: kit.recovery })));
     pending = { ...kit, name: data.get('name').trim(), devices, recovering: true };
     panels.recover.reset();
     showKeep();
@@ -290,7 +293,7 @@ export async function createSyncUi({ store }) {
     const list = $('sync-device-list');
     list.replaceChildren(h('li', { class: 'hint' }, 'Looking…'));
     try {
-      const devices = await lock(() => device.devices());
+      const devices = inOrder(await lock(() => device.devices()));
       list.replaceChildren(...devices.map((d) => h('li', {}, deviceLine(d, devices))));
     } catch (err) {
       list.replaceChildren();
@@ -306,7 +309,7 @@ export async function createSyncUi({ store }) {
   }
   submit(panels.ask, async (data) => {
     const { recovery } = decodeRecoveryKit(data.get('kit'));
-    const devices = await lock(() => device.devices({ recovery }));
+    const devices = inOrder(await lock(() => device.devices({ recovery })));
     panels.ask.reset();
     await afterAsk({ recovery, devices });
   });
