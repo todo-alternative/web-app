@@ -53,7 +53,8 @@ installed.
   under a collapsible heading.
 - Search across titles, notes and steps.
 - Drag tasks to reorder them, or onto a list to move them; drag lists to
-  reorder them.
+  reorder them. My Day is arranged the same way, and keeps an order of its
+  own: arranging it does not change the lists the tasks are in.
 - On a phone: lists, a list's tasks and a task are separate screens, and the
   back button moves between them. On a wide screen they sit side by side.
 - Works offline and can be installed (Add to Home Screen, or the install button

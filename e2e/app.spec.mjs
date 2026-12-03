@@ -308,6 +308,36 @@ test('tasks can be dragged to reorder and onto another list', async ({ page }) =
   expect(await titles(page)).toEqual(['A', 'C']);
 });
 
+test('My Day is arranged by dragging, without disturbing the lists', async ({ page }) => {
+  await nav(page, 'Tasks').click();
+  for (const t of ['C', 'B', 'A']) await addTask(page, t);
+  await nav(page, 'My Day').click();
+  for (const t of ['Y', 'X']) await addTask(page, t);
+  expect(await titles(page)).toEqual(['X', 'Y']);
+
+  await row(page, 'Y').dragTo(row(page, 'X'), { targetPosition: { x: 200, y: 5 } });
+  await expect.poll(() => titles(page)).toEqual(['Y', 'X']);
+
+  // A task added from its list goes to the top, and can then be placed.
+  await nav(page, 'Tasks').click();
+  await expect.poll(() => titles(page)).toEqual(['X', 'Y', 'A', 'B', 'C']);
+  await row(page, 'C').locator('.task-body').click();
+  await page.click('#d-myday');
+  await nav(page, 'My Day').click();
+  await expect.poll(() => titles(page)).toEqual(['C', 'Y', 'X']);
+  await row(page, 'C').dragTo(row(page, 'X'), { targetPosition: { x: 200, y: 50 } });
+  await expect.poll(() => titles(page)).toEqual(['Y', 'X', 'C']);
+
+  // The list is as it was, and so is My Day after a reload.
+  await nav(page, 'Tasks').click();
+  await expect.poll(() => titles(page)).toEqual(['X', 'Y', 'A', 'B', 'C']);
+  await saved(page);
+  await page.reload();
+  await page.waitForSelector('html.ready');
+  await nav(page, 'My Day').click();
+  await expect.poll(() => titles(page)).toEqual(['Y', 'X', 'C']);
+});
+
 test('lists can be dragged to reorder', async ({ page }) => {
   await page.evaluate(() => { for (const n of ['One', 'Two', 'Three']) window.__todo.store.createList(n); });
   const names = () => page.locator('#user-lists .nav-name').allTextContents();

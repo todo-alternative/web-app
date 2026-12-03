@@ -24,7 +24,8 @@ export function listName(store, listId) {
   return listId === INBOX ? builtIn.get(INBOX).name : store.getList(listId)?.name ?? '';
 }
 
-// Views where the user arranges tasks by hand.
+// Views where the user arranges tasks by hand: the lists, and My Day, which
+// has an order of its own.
 export function isManualOrder(viewId) {
-  return viewId !== 'search' && (viewId === INBOX || !builtIn.has(viewId));
+  return viewId !== 'search' && (viewId === INBOX || viewId === 'myday' || !builtIn.has(viewId));
 }
