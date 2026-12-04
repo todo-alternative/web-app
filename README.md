@@ -54,7 +54,9 @@ installed.
 - Search across titles, notes and steps.
 - Drag tasks to reorder them, or onto a list to move them; drag lists to
   reorder them. My Day is arranged the same way, and keeps an order of its
-  own: arranging it does not change the lists the tasks are in.
+  own: arranging it does not change the lists the tasks are in. On a touch
+  screen, hold a task or a list for a moment, then drag it; the list scrolls
+  when the row is held near its edge.
 - On a phone: lists, a list's tasks and a task are separate screens, and the
   back button moves between them. On a wide screen they sit side by side.
 - Works offline and can be installed (Add to Home Screen, or the install button
@@ -141,6 +143,7 @@ repository's [decisions](../overview/docs/decisions.md).
 | `js/qr.js` | A QR code encoder, for showing the setup code to a phone's camera. Our own, as the app takes no third-party code ([decision 19](../overview/docs/decisions.md)). `tools/make-qr-vectors.mjs` writes codes it draws to `test/qr-vectors.json`; `npm test` checks that file is current, and android-app's tests read every code in it with the decoder its scanner uses, so run android-app's `tools/update-vectors.sh` after it changes |
 | `js/msimport.js` | The Import from Microsoft To Do part of the Your data dialog |
 | `js/routes.js` | The address-bar format (`#/v/<view>/t/<task>`) |
+| `js/dnd.js` | Drag and drop: the browser's own for a mouse, and our own hold-then-drag for touch, both dropping through the same zones |
 | `js/dom.js` | The few DOM helpers everything uses |
 | `sw.js` | Service worker: offline cache |
 | `vendor/` | Copies of the [store-js](../store-js) and [sync-s3-js](../sync-s3-js) libraries. Do not edit; see below |

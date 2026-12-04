@@ -6,7 +6,7 @@ import { icon } from './icons.js';
 import { taskHref } from './routes.js';
 import { formatDate } from './format.js';
 import { viewInfo, listName, isManualOrder } from './views.js';
-import { TASK_TYPE, hasType, dropSide, clearDropMarks, markDrop } from './dnd.js';
+import { TASK_TYPE, dropSide, dropZone, dragSource } from './dnd.js';
 
 const BUCKETS = { overdue: 'Earlier', today: 'Today', tomorrow: 'Tomorrow', later: 'Later' };
 
@@ -134,45 +134,20 @@ export function createTaskList({ store, el, emptyEl, prefs }) {
 
   // Drag a task: onto a list in the sidebar (see sidebar.js), or up and down
   // to reorder it in views that are in manual order.
-  const dropRow = (e) => {
-    if (!hasType(e, TASK_TYPE) || !isManualOrder(state.viewId)) return null;
-    const li = e.target.closest('li.task');
-    return li && !li.classList.contains('completed') ? li : null;
-  };
-  el.addEventListener('dragstart', (e) => {
-    const li = e.target.closest?.('li.task');
-    if (!li) return;
-    e.dataTransfer.setData(TASK_TYPE, li.dataset.id);
-    e.dataTransfer.effectAllowed = 'move';
-    li.classList.add('dragging');
-  });
-  el.addEventListener('dragover', (e) => {
-    const li = dropRow(e);
-    if (!li) return;
-    e.preventDefault();
-    markDrop(el, li, `drop-${dropSide(e, li)}`);
-  });
-  el.addEventListener('dragleave', (e) => {
-    if (!el.contains(e.relatedTarget)) clearDropMarks(el);
-  });
-  el.addEventListener('drop', (e) => {
-    const li = dropRow(e);
-    clearDropMarks(el);
-    if (!li) return;
-    e.preventDefault();
-    let before = li.dataset.id;
-    if (dropSide(e, li) === 'after') {
-      const next = li.nextElementSibling;
-      before = next?.matches('li.task:not(.completed)') ? next.dataset.id : null;
-    }
-    // My Day has an order of its own, apart from each task's place in its list.
-    const id = e.dataTransfer.getData(TASK_TYPE);
-    if (state.viewId === 'myday') store.moveInMyDay(id, { before });
-    else store.moveTask(id, { before });
-  });
-  el.addEventListener('dragend', () => {
-    clearDropMarks(el);
-    el.querySelector('.dragging')?.classList.remove('dragging');
+  dragSource(el, TASK_TYPE, (li) => li.matches('li.task:not(.completed)'));
+  dropZone(el, {
+    over: (type, li, y) => type === TASK_TYPE && isManualOrder(state.viewId) && li.matches('li.task:not(.completed)')
+      ? dropSide(y, li) : null,
+    drop(type, id, li, side) {
+      let before = li.dataset.id;
+      if (side === 'after') {
+        const next = li.nextElementSibling;
+        before = next?.matches('li.task:not(.completed)') ? next.dataset.id : null;
+      }
+      // My Day has an order of its own, apart from each task's place in its list.
+      if (state.viewId === 'myday') store.moveInMyDay(id, { before });
+      else store.moveTask(id, { before });
+    },
   });
 
   return {

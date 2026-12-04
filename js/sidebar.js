@@ -4,11 +4,9 @@ import { h, syncList, setText } from './dom.js';
 import { icon } from './icons.js';
 import { BUILT_IN } from './views.js';
 import { viewHref } from './routes.js';
-import { TASK_TYPE, LIST_TYPE, hasType, dropSide, clearDropMarks, markDrop } from './dnd.js';
+import { TASK_TYPE, LIST_TYPE, dropSide, dropZone, dragSource } from './dnd.js';
 
 export function createSidebar({ store, smartEl, userEl }) {
-  const root = smartEl.closest('nav');
-
   function create(view) {
     const link = h('a', { class: 'nav-item', draggable: 'false' },
       icon(view.icon), h('span', { class: 'nav-name' }), h('span', { class: 'nav-count' }));
@@ -44,41 +42,24 @@ export function createSidebar({ store, smartEl, userEl }) {
     else if (store.hasList(viewId)) store.updateTask(taskId, { listId: viewId });
   }
 
+  // A task dropped on a view; a list dropped among the lists.
   for (const el of [smartEl, userEl]) {
-    el.addEventListener('dragover', (e) => {
-      const li = e.target.closest('li[data-id]');
-      if (!li) return;
-      if (hasType(e, TASK_TYPE)) {
-        e.preventDefault();
-        markDrop(root, li, 'drop-into');
-      } else if (hasType(e, LIST_TYPE) && el === userEl) {
-        e.preventDefault();
-        markDrop(root, li, `drop-${dropSide(e, li)}`);
-      }
-    });
-    el.addEventListener('dragleave', (e) => {
-      if (!el.contains(e.relatedTarget)) clearDropMarks(root);
-    });
-    el.addEventListener('drop', (e) => {
-      const li = e.target.closest('li[data-id]');
-      clearDropMarks(root);
-      if (!li) return;
-      e.preventDefault();
-      if (hasType(e, TASK_TYPE)) {
-        dropTask(e.dataTransfer.getData(TASK_TYPE), li.dataset.id);
-      } else if (hasType(e, LIST_TYPE)) {
-        const before = dropSide(e, li) === 'before' ? li.dataset.id : li.nextElementSibling?.dataset.id ?? null;
-        store.moveList(e.dataTransfer.getData(LIST_TYPE), { before });
-      }
+    dropZone(el, {
+      over(type, li, y) {
+        if (type === TASK_TYPE) return 'into';
+        return type === LIST_TYPE && el === userEl ? dropSide(y, li) : null;
+      },
+      drop(type, id, li, side) {
+        if (type === TASK_TYPE) {
+          dropTask(id, li.dataset.id);
+        } else {
+          const before = side === 'before' ? li.dataset.id : li.nextElementSibling?.dataset.id ?? null;
+          store.moveList(id, { before });
+        }
+      },
     });
   }
-  userEl.addEventListener('dragstart', (e) => {
-    const li = e.target.closest?.('li[data-id]');
-    if (!li) return;
-    e.dataTransfer.setData(LIST_TYPE, li.dataset.id);
-    e.dataTransfer.effectAllowed = 'move';
-  });
-  root.addEventListener('dragend', () => clearDropMarks(root));
+  dragSource(userEl, LIST_TYPE, () => true);
 
   return {
     update(state) {
