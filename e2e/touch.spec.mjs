@@ -66,6 +66,8 @@ test('on a phone, holding a task and dragging it reorders the list', async ({ pa
     whileHeld: async () => {
       await expect(row(page, 'C')).toHaveClass(/dragging/);
       await expect(page.locator('.drag-ghost')).toHaveCount(1);
+      // Not the browser's drag as well (Chrome on Android would start one).
+      expect(await row(page, 'C').evaluate((li) => li.draggable)).toBe(false);
       const shown = await row(page, 'C').evaluate((li) =>
         li.querySelector('.task-body').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
       expect(shown).toBe(false);
@@ -129,4 +131,31 @@ test('on a wide touch screen, a task can be dragged onto a list, and lists reord
   await expect.poll(names).toEqual(['Later', 'Two', 'Three']);
   await touchDrag(page, await at(nav(page, 'Three')), await at(nav(page, 'Later'), 0.5, 0.2));
   await expect.poll(names).toEqual(['Three', 'Later', 'Two']);
+});
+
+// As a phone's Chrome lays the page out (though the bug this guards against,
+// the list scrolling under a lifted row, was only seen on a real phone).
+test.describe('with mobile emulation', () => {
+  test.use({ isMobile: true });
+
+  test('the list stays still while a task is dragged in it', async ({ page }) => {
+    await open(page, { width: 400, height: 700 });
+    const all = Array.from({ length: 30 }, (_, i) => `Task ${i + 1}`);
+    await addTasks(page, null, all);
+    await nav(page, 'Tasks').click();
+    await expect.poll(() => titles(page)).toEqual(all);
+    const scroller = page.locator('.main-scroll');
+    await scroller.evaluate((el) => { el.scrollTop = 300; });
+    // Every move once the row is lifted must be the page's to stop: a move the
+    // browser has already given to scrolling moves the list instead.
+    await page.evaluate(() => {
+      window.__moves = [];
+      document.addEventListener('touchmove', (e) => window.__moves.push(e.cancelable), { capture: true, passive: true });
+    });
+    const from = await at(row(page, 'Task 12'));
+    await touchDrag(page, from, { x: from.x, y: from.y + 120 });
+    expect(await page.evaluate(() => window.__moves)).not.toContain(false);
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(300);
+    await expect.poll(async () => (await titles(page)).indexOf('Task 12')).toBeGreaterThan(11);
+  });
 });

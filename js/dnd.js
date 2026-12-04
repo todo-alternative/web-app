@@ -96,6 +96,18 @@ export function dragSource(el, type, canDrag) {
     clearDropMarks();
     el.querySelector('.dragging')?.classList.remove('dragging');
   });
+  // Chrome on Android starts a drag of its own from a long press on a
+  // draggable row, and from then on the list scrolls under a row that stays
+  // put. So a row is draggable by the browser only for a mouse.
+  el.addEventListener('pointerdown', (e) => {
+    const li = rowIn(el, e.target);
+    if (li) li.draggable = e.pointerType === 'mouse' && canDrag(li);
+  }, { capture: true });
+  // The browser decides when a touch starts whether the page may stop it
+  // scrolling, by whether there is a listener that could. A listener added
+  // once the touch has started (as startPress does) is too late, so this
+  // one is here from the start; it does nothing itself.
+  el.addEventListener('touchmove', () => {}, { passive: false });
   el.addEventListener('touchstart', (e) => {
     if (press) { if (!press.lifted) endPress(); return; }
     const li = rowIn(el, e.target);
