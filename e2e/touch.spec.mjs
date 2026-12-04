@@ -9,6 +9,14 @@ const row = (page, title) => page.locator('#tasks li.task', { has: page.getByTex
 const titles = (page) => page.locator('#tasks .task-title').allTextContents();
 const nav = (page, name) => page.locator('.sidebar .nav-item', { has: page.getByText(name, { exact: true }) });
 
+// Open a view from the sidebar, and wait until it is showing: the page
+// switches views on the hashchange event that follows the click, and a task
+// typed before then would go to the view it is leaving.
+async function show(page, name) {
+  await nav(page, name).click();
+  await expect(nav(page, name)).toHaveAttribute('aria-current', 'page');
+}
+
 async function open(page, { width, height }) {
   await page.setViewportSize({ width, height });
   await page.goto('/');
@@ -58,7 +66,7 @@ test.afterEach(async ({ page }) => {
 test('on a phone, holding a task and dragging it reorders the list', async ({ page }) => {
   await open(page, { width: 400, height: 800 });
   await addTasks(page, null, ['A', 'B', 'C']);
-  await nav(page, 'Tasks').click();
+  await show(page, 'Tasks');
   await expect.poll(() => titles(page)).toEqual(['A', 'B', 'C']);
 
   // Held, the row is lifted, and the browser's menu does not come up.
@@ -86,7 +94,7 @@ test('on a phone, holding a task and dragging it reorders the list', async ({ pa
 test('a touch that moves before the hold is not a drag, and a tap still opens a task', async ({ page }) => {
   await open(page, { width: 400, height: 800 });
   await addTasks(page, null, ['A', 'B', 'C']);
-  await nav(page, 'Tasks').click();
+  await show(page, 'Tasks');
   await expect.poll(() => titles(page)).toEqual(['A', 'B', 'C']);
 
   await touchDrag(page, await at(row(page, 'C')), await at(row(page, 'A')), { hold: 0 });
@@ -106,7 +114,7 @@ test('My Day is arranged by touch too', async ({ page }) => {
     const store = window.__todo.store;
     for (const title of ['Y', 'X']) store.addTask({ title, myDay: true });
   });
-  await nav(page, 'My Day').click();
+  await show(page, 'My Day');
   await expect.poll(() => titles(page)).toEqual(['X', 'Y']);
   await touchDrag(page, await at(row(page, 'Y')), await at(row(page, 'X'), 0.5, 0.2));
   await expect.poll(() => titles(page)).toEqual(['Y', 'X']);
@@ -117,7 +125,7 @@ test('on a wide touch screen, a task can be dragged onto a list, and lists reord
   await addTasks(page, 'Later', []);
   await page.evaluate(() => { for (const n of ['Two', 'Three']) window.__todo.store.createList(n); });
   await addTasks(page, null, ['A', 'B']);
-  await nav(page, 'Tasks').click();
+  await show(page, 'Tasks');
   await expect.poll(() => titles(page)).toEqual(['A', 'B']);
 
   await touchDrag(page, await at(row(page, 'B')), await at(nav(page, 'Later')));
@@ -142,7 +150,7 @@ test.describe('with mobile emulation', () => {
     await open(page, { width: 400, height: 700 });
     const all = Array.from({ length: 30 }, (_, i) => `Task ${i + 1}`);
     await addTasks(page, null, all);
-    await nav(page, 'Tasks').click();
+    await show(page, 'Tasks');
     await expect.poll(() => titles(page)).toEqual(all);
     const scroller = page.locator('.main-scroll');
     await scroller.evaluate((el) => { el.scrollTop = 300; });
