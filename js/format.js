@@ -1,10 +1,11 @@
 // Dates and times as text.
 
-import { toJsDate, addDays } from '@todo-alternative/store';
+import { toJsDate, addDays, localDate } from '@todo-alternative/store';
 
 const dayMonth = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 const dayMonthYear = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const longDay = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+const timeOfDay = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 
 // 'Today', 'Tomorrow', 'Yesterday', or e.g. 'Thu, Dec 3'.
@@ -13,6 +14,29 @@ export function formatDate(date, today) {
   if (date === addDays(today, 1)) return 'Tomorrow';
   if (date === addDays(today, -1)) return 'Yesterday';
   return (date.slice(0, 4) === today.slice(0, 4) ? dayMonth : dayMonthYear).format(toJsDate(date));
+}
+
+// An instant as a day and a time, in this device's zone: 'Today, 3:00 PM',
+// 'Thu, Dec 3, 9:00 AM'.
+export function formatDateTime(ms, today) {
+  return `${formatDate(localDate(ms), today)}, ${timeOfDay.format(new Date(ms))}`;
+}
+
+// An instant as the value of an <input type="datetime-local">, and back.
+// Both are in this device's zone, to the minute.
+export function toLocalInput(ms) {
+  const d = new Date(ms);
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${localDate(ms)}T${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+
+export function fromLocalInput(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!m) return null;
+  const d = new Date(2000, 0, 1);
+  d.setFullYear(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  d.setHours(Number(m[4]), Number(m[5]), 0, 0);
+  return d.getTime();
 }
 
 // e.g. 'Thursday, November 19'

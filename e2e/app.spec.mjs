@@ -127,7 +127,7 @@ test('lists can be created, renamed and deleted', async ({ page }) => {
   await expect(page.locator('#empty')).toBeVisible();
 });
 
-test('task details: steps, My Day, due date, list, note, delete', async ({ page }) => {
+test('task details: steps, My Day, reminder, due date, list, note, delete', async ({ page }) => {
   await newList(page, 'Trips');
   await show(page, 'Tasks');
   await addTask(page, 'Plan trip');
@@ -159,6 +159,24 @@ test('task details: steps, My Day, due date, list, note, delete', async ({ page 
   await expect(row(page, 'Plan the trip').locator('.task-meta')).toContainText('My Day');
   await page.click('#d-myday-clear');
   await expect(page.locator('#d-myday-label')).toHaveText('Add to My Day');
+
+  // Reminder: set and shown here, delivered by the phone apps
+  await expect(page.locator('#d-remind-note')).toBeHidden();
+  await page.click('#d-remind-chips button[data-when="tomorrow"]');
+  await expect(page.locator('#d-remind-label')).toHaveText('Remind me Tomorrow, 9:00 AM');
+  await expect(page.locator('#d-remind-note')).toContainText('will not notify you');
+  await expect(page.locator('#d-remind-chips')).toBeHidden();
+  await expect(row(page, 'Plan the trip').locator('.task-meta')).toContainText('Tomorrow, 9:00 AM');
+  const tomorrowAt9 = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); });
+  expect(await page.evaluate(() => window.__todo.store.reminders().map((t) => t.reminder))).toEqual([tomorrowAt9]);
+  await page.fill('#d-remind', '2020-01-15T08:30');
+  await expect(page.locator('#d-remind-label')).toHaveText('Reminder was Wed, Jan 15, 2020, 8:30 AM');
+  await expect(page.locator('#d-remind-row')).toHaveClass(/passed/);
+  await expect(row(page, 'Plan the trip').locator('.task-meta')).not.toContainText('8:30');
+  await page.click('#d-remind-clear');
+  await expect(page.locator('#d-remind-label')).toHaveText('Remind me');
+  await expect(page.locator('#d-remind-chips')).toBeVisible();
+  expect(await page.evaluate(() => window.__todo.store.reminders().length)).toBe(0);
 
   // Due date
   await page.click('#d-due-chips button[data-days="1"]');

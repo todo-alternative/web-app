@@ -102,6 +102,21 @@
 
         <section class="card">
           <div class="card-row">
+            <label class="row-btn" id="d-remind-row"><span data-icon="bell"></span><span id="d-remind-label">Remind me</span>
+              <input id="d-remind" type="datetime-local" aria-label="Reminder">
+            </label>
+            <button id="d-remind-clear" class="icon-btn small" title="Remove reminder" aria-label="Remove reminder" hidden><span data-icon="close"></span></button>
+          </div>
+          <div class="chips" id="d-remind-chips">
+            <button type="button" data-when="later">Later today</button>
+            <button type="button" data-when="tomorrow">Tomorrow</button>
+            <button type="button" data-when="week">Next week</button>
+          </div>
+          <p class="card-note" id="d-remind-note">The phone apps notify you of reminders. This browser shows them, but will not notify you.</p>
+        </section>
+
+        <section class="card">
+          <div class="card-row">
             <label class="row-btn" id="d-due-row"><span data-icon="calendar"></span><span id="d-due-label">Add due date</span>
               <input id="d-due" type="date" aria-label="Due date">
             </label>
