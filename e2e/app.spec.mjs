@@ -28,6 +28,14 @@ async function newList(page, name) {
 const row = (page, title) => page.locator('#tasks li.task', { has: page.getByText(title, { exact: true }) });
 const titles = (page) => page.locator('#tasks .task-title').allTextContents();
 const nav = (page, name) => page.locator('.sidebar .nav-item', { has: page.getByText(name, { exact: true }) });
+
+// Open a view from the sidebar, and wait until it is showing: the page
+// switches views on the hashchange event that follows the click, and a task
+// typed before then would go to the view it is leaving.
+async function show(page, name) {
+  await nav(page, name).click();
+  await expect(nav(page, name)).toHaveAttribute('aria-current', 'page');
+}
 const saved = (page) => page.evaluate(() => window.__todo.flushed());
 
 test.beforeEach(async ({ page }) => {
@@ -84,7 +92,7 @@ test('starred tasks show in Important', async ({ page }) => {
   await addTask(page, 'Ordinary');
   await addTask(page, 'Urgent');
   await row(page, 'Urgent').locator('.star').click();
-  await nav(page, 'Important').click();
+  await show(page, 'Important');
   await expect(page.locator('#view-title')).toHaveValue('Important');
   expect(await titles(page)).toEqual(['Urgent']);
   await addTask(page, 'Added here');
@@ -103,11 +111,11 @@ test('lists can be created, renamed and deleted', async ({ page }) => {
   await title.fill('Shopping');
   await title.press('Enter');
   await expect(nav(page, 'Shopping')).toBeVisible();
-  await nav(page, 'Tasks').click();
+  await show(page, 'Tasks');
   await expect(row(page, 'Milk')).toHaveCount(0);
   await expect(title).toHaveJSProperty('readOnly', true);
 
-  await nav(page, 'Shopping').click();
+  await show(page, 'Shopping');
   page.once('dialog', (d) => {
     expect(d.message()).toContain('"Shopping" and the task in it');
     d.accept();
@@ -121,7 +129,7 @@ test('lists can be created, renamed and deleted', async ({ page }) => {
 
 test('task details: steps, My Day, due date, list, note, delete', async ({ page }) => {
   await newList(page, 'Trips');
-  await nav(page, 'Tasks').click();
+  await show(page, 'Tasks');
   await addTask(page, 'Plan trip');
   await row(page, 'Plan trip').locator('.task-body').click();
   const detail = page.locator('#detail');
@@ -200,7 +208,7 @@ test('Planned groups tasks by when they are due', async ({ page }) => {
     store.addTask({ title: 'Tomorrow thing', dueDate: day(1) });
     store.addTask({ title: 'No date' });
   });
-  await nav(page, 'Planned').click();
+  await show(page, 'Planned');
   await expect(page.locator('#tasks > li')).toHaveText([/Earlier/, /Late/, /Tomorrow/, /Tomorrow thing/, /Later/, /Next month/]);
   await expect(row(page, 'Late').locator('.overdue')).toBeVisible();
   await addTask(page, 'Due now');
@@ -250,7 +258,7 @@ test('My Day suggests unfinished tasks from yesterday, and tasks with dates', as
   await expect(pane).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(pane).toBeHidden();
-  await nav(page, 'Tasks').click();
+  await show(page, 'Tasks');
   await expect(page.locator('#btn-suggestions')).toBeHidden();
 
   // On a phone they are a sheet over My Day; tapping outside closes it.
@@ -287,7 +295,7 @@ test('search finds tasks by title, note and step', async ({ page }) => {
 
 test('tasks can be dragged to reorder and onto another list', async ({ page }) => {
   await newList(page, 'Later');
-  await nav(page, 'Tasks').click();
+  await show(page, 'Tasks');
   for (const t of ['C', 'B', 'A']) await addTask(page, t);
   expect(await titles(page)).toEqual(['A', 'B', 'C']);
 
@@ -309,9 +317,9 @@ test('tasks can be dragged to reorder and onto another list', async ({ page }) =
 });
 
 test('My Day is arranged by dragging, without disturbing the lists', async ({ page }) => {
-  await nav(page, 'Tasks').click();
+  await show(page, 'Tasks');
   for (const t of ['C', 'B', 'A']) await addTask(page, t);
-  await nav(page, 'My Day').click();
+  await show(page, 'My Day');
   for (const t of ['Y', 'X']) await addTask(page, t);
   expect(await titles(page)).toEqual(['X', 'Y']);
 
@@ -319,22 +327,22 @@ test('My Day is arranged by dragging, without disturbing the lists', async ({ pa
   await expect.poll(() => titles(page)).toEqual(['Y', 'X']);
 
   // A task added from its list goes to the top, and can then be placed.
-  await nav(page, 'Tasks').click();
+  await show(page, 'Tasks');
   await expect.poll(() => titles(page)).toEqual(['X', 'Y', 'A', 'B', 'C']);
   await row(page, 'C').locator('.task-body').click();
   await page.click('#d-myday');
-  await nav(page, 'My Day').click();
+  await show(page, 'My Day');
   await expect.poll(() => titles(page)).toEqual(['C', 'Y', 'X']);
   await row(page, 'C').dragTo(row(page, 'X'), { targetPosition: { x: 200, y: 50 } });
   await expect.poll(() => titles(page)).toEqual(['Y', 'X', 'C']);
 
   // The list is as it was, and so is My Day after a reload.
-  await nav(page, 'Tasks').click();
+  await show(page, 'Tasks');
   await expect.poll(() => titles(page)).toEqual(['X', 'Y', 'A', 'B', 'C']);
   await saved(page);
   await page.reload();
   await page.waitForSelector('html.ready');
-  await nav(page, 'My Day').click();
+  await show(page, 'My Day');
   await expect.poll(() => titles(page)).toEqual(['Y', 'X', 'C']);
 });
 
@@ -355,7 +363,7 @@ test('on a phone the lists, a list and a task are separate screens', async ({ pa
   await expect(sidebar).toBeVisible();
   await expect(main).toBeHidden();
 
-  await nav(page, 'Tasks').click();
+  await show(page, 'Tasks');
   await expect(main).toBeVisible();
   await expect(sidebar).toBeHidden();
   await row(page, 'Pocket task').locator('.task-body').click();

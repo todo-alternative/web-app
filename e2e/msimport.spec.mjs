@@ -46,6 +46,14 @@ const asFile = (data, name = 'microsoft-todo-export.json') => ({ name, mimeType:
 const row = (page, title) => page.locator('#tasks li.task', { has: page.getByText(title, { exact: true }) });
 const nav = (page, name) => page.locator('.sidebar .nav-item', { has: page.getByText(name, { exact: true }) });
 
+// Open a view from the sidebar, and wait until it is showing: the page
+// switches views on the hashchange event that follows the click, and a task
+// typed before then would go to the view it is leaving.
+async function show(page, name) {
+  await nav(page, name).click();
+  await expect(nav(page, name)).toHaveAttribute('aria-current', 'page');
+}
+
 test.beforeEach(async ({ page }) => {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -81,7 +89,7 @@ test('importing from Microsoft To Do', async ({ page }) => {
   await expect(page.locator('#user-lists .nav-name')).toHaveText(['Trip', 'Someday']);
   await row(page, 'Call the plumber').locator('.task-body').click();
   await expect(page.locator('#d-note')).toHaveValue('Ask about the boiler\nand the tap');
-  await nav(page, 'Trip').click();
+  await show(page, 'Trip');
   await expect(row(page, 'Pack').locator('.task-meta')).toContainText('0 of 1');
 
   // A local change survives importing again, with all history this time.
@@ -113,7 +121,7 @@ test('a long history of completed tasks is shown a part at a time', async ({ pag
   await expect(page.locator('.group-more')).toHaveText('Show 100 more of 350 older completed tasks');
   await page.click('.group-more');
   await expect(page.locator('#tasks li.task.completed')).toHaveCount(150);
-  await nav(page, 'Trip').click();
-  await nav(page, 'Tasks').click();
+  await show(page, 'Trip');
+  await show(page, 'Tasks');
   await expect(page.locator('#tasks li.task.completed')).toHaveCount(50);
 });
