@@ -77,7 +77,9 @@ empty.
   reminders but **does not notify**: browser notifications are unreliable
   once the tab is closed and are widely blocked, so that is left to the phone
   apps, and the details panel says so
-  ([decision 21](../overview/docs/decisions.md)).
+  ([decision 21](../overview/docs/decisions.md)). The
+  [Windows app](../windows-app), which shows this web app in a window of its
+  own, notifies as well, through `js/shell.js`.
 
 Not yet: recurring tasks, list groups, attachments.
 
@@ -151,6 +153,7 @@ repository's [decisions](../overview/docs/decisions.md).
 | `js/qr.js` | A QR code encoder, for showing the setup code to a phone's camera. Our own, as the app takes no third-party code ([decision 19](../overview/docs/decisions.md)). `tools/make-qr-vectors.mjs` writes codes it draws to `test/qr-vectors.json`; `npm test` checks that file is current, and android-app's tests read every code in it with the decoder its scanner uses, so run android-app's `tools/update-vectors.sh` after it changes |
 | `js/msimport.js` | The Import from Microsoft To Do part of the Your data dialog |
 | `js/routes.js` | The address-bar format (`#/v/<view>/t/<task>`) |
+| `js/shell.js` | The link to the [Windows app](../windows-app)'s native shell, which shows this page and notifies of its reminders ([decision 23](../overview/docs/decisions.md)). Does nothing in a browser. It lists the messages the two pass; `e2e/shell.spec.mjs` tests the page's side. After changing the web app, run `npm run vendor` in windows-app |
 | `js/dnd.js` | Drag and drop: the browser's own for a mouse, and our own hold-then-drag for touch, both dropping through the same zones |
 | `js/dom.js` | The few DOM helpers everything uses |
 | `sw.js` | Service worker: offline cache |
