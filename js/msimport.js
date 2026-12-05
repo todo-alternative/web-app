@@ -23,12 +23,14 @@ export function describeImport(r) {
     if (existing) parts.push(`${count(existing, 'item')} already here ${existing === 1 ? 'was' : 'were'} left as ${existing === 1 ? 'it is' : 'they are'}.`);
   }
   if (r.skippedOldCompleted) parts.push(`${count(r.skippedOldCompleted, 'older completed task')} ${r.skippedOldCompleted === 1 ? 'was' : 'were'} left behind.`);
-  const later = [];
-  if (r.keptForLater.repeating) later.push(count(r.keptForLater.repeating, 'repeating task'));
-  if (r.keptForLater.reminders) later.push(count(r.keptForLater.reminders, 'reminder'));
-  if (later.length) {
-    const several = r.keptForLater.repeating + r.keptForLater.reminders > 1;
-    parts.push(`${series(later)} came across as ${several ? 'ordinary tasks' : 'an ordinary task'}: repeating and reminders are not supported yet, but ${several ? 'their' : 'its'} settings have been kept for when they are.`);
+  if (r.reminders) parts.push(`${count(r.reminders, 'reminder')} still to come ${r.reminders === 1 ? 'was' : 'were'} brought across: the phone apps will notify you.`);
+  if (r.keptForLater.repeating) {
+    const several = r.keptForLater.repeating > 1;
+    parts.push(`${count(r.keptForLater.repeating, 'repeating task')} came across as ${several ? 'ordinary tasks' : 'an ordinary task'}: repeating is not supported yet, but ${several ? 'their' : 'its'} settings have been kept for when it is.`);
+  }
+  if (r.keptForLater.reminders) {
+    const several = r.keptForLater.reminders > 1;
+    parts.push(`${count(r.keptForLater.reminders, 'reminder')} not set for a time (for a place, say) ${several ? 'were' : 'was'} left out: only reminders at a time are supported.`);
   }
   if (added && r.notImported.attachments) parts.push(`${count(r.notImported.attachments, 'file attachment')} ${r.notImported.attachments === 1 ? 'was' : 'were'} not imported.`);
   return parts.join(' ');

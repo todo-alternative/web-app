@@ -4,7 +4,7 @@ import { dueBucket } from '@todo-alternative/store';
 import { h, syncList, setText } from './dom.js';
 import { icon } from './icons.js';
 import { taskHref } from './routes.js';
-import { formatDate } from './format.js';
+import { formatDate, formatDateTime } from './format.js';
 import { viewInfo, listName, isManualOrder } from './views.js';
 import { TASK_TYPE, dropSide, dropZone, dragSource } from './dnd.js';
 
@@ -21,6 +21,8 @@ export function metaParts(store, task, state) {
     const overdue = task.dueDate < state.today && !task.completed;
     parts.push([formatDate(task.dueDate, state.today), overdue ? 'overdue' : '', 'calendar']);
   }
+  // A reminder still to come. One whose time has passed has done its work.
+  if (task.reminder !== null && !task.completed && task.reminder > store.now()) parts.push([formatDateTime(task.reminder, state.today), '', 'bell']);
   if (task.note.trim()) parts.push(['Note', '', 'note']);
   return parts;
 }

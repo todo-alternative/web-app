@@ -97,7 +97,12 @@ function render() {
   if (route.taskId && !task) return go(viewHref(route.viewId), { replace: true });
 
   const previous = state;
-  state = { viewId, taskId: task?.id ?? null, home: !route.viewId, query, today: store.today(), suggestions: route.suggestions && !task };
+  const now = store.now();
+  state = {
+    viewId, taskId: task?.id ?? null, home: !route.viewId, query, today: store.today(), suggestions: route.suggestions && !task,
+    // The next reminder to pass: what is shown about it changes then.
+    nextReminder: store.reminders().find((t) => t.reminder > now)?.reminder ?? null,
+  };
   document.body.dataset.pane = task ? 'detail' : route.viewId ? 'list' : 'nav';
   document.body.classList.toggle('suggesting', state.suggestions);
 
@@ -146,8 +151,11 @@ store.subscribe(() => {
   });
 });
 
-// My Day, "Today" and "overdue" all change at midnight.
-const checkDate = () => { if (state && store.today() !== state.today) render(); };
+// My Day, "Today" and "overdue" all change at midnight, and a reminder is
+// shown differently once its time has passed.
+const checkDate = () => {
+  if (state && (store.today() !== state.today || (state.nextReminder !== null && store.now() >= state.nextReminder))) render();
+};
 setInterval(checkDate, 60_000);
 document.addEventListener('visibilitychange', checkDate);
 

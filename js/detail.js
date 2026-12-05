@@ -1,13 +1,35 @@
-// The details of one task: title, steps, My Day, due date, list and note.
+// The details of one task: title, steps, My Day, reminder, due date, list and note.
 
 import { INBOX, addDays } from '@todo-alternative/store';
 import { $, h, syncList, setValue, setText, autoGrow } from './dom.js';
 import { icon } from './icons.js';
 import { viewHref } from './routes.js';
-import { formatDate, formatAgo } from './format.js';
+import { formatDate, formatAgo, formatDateTime, toLocalInput, fromLocalInput } from './format.js';
 import { viewInfo, listName } from './views.js';
 
 const NOTE_SAVE_DELAY = 600;
+const HOUR = 3_600_000;
+const MORNING = 9; // the hour of a reminder set for a day without saying when
+
+// The times the reminder shortcuts stand for, at the moment `now`:
+// { later, tomorrow, week }. `later` is three hours on, at the start of that
+// hour, or null if that is no longer today; the others are 9:00 on the day
+// after and a week on.
+export function reminderChoices(now) {
+  const at = (days) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() + days);
+    d.setHours(MORNING, 0, 0, 0);
+    return d.getTime();
+  };
+  const later = new Date(now + 3 * HOUR);
+  later.setMinutes(0, 0, 0);
+  return {
+    later: later.getDate() === new Date(now).getDate() ? later.getTime() : null,
+    tomorrow: at(1),
+    week: at(7),
+  };
+}
 
 // onMoved(task, listId): the task was moved to another list.
 export function createDetail({ store, onMoved }) {
@@ -18,6 +40,7 @@ export function createDetail({ store, onMoved }) {
   const stepsEl = $('d-steps');
   const newStep = $('d-new-step');
   const due = $('d-due');
+  const remind = $('d-remind');
   const listSelect = $('d-list');
   const note = $('d-note');
   check.append(icon('check'));
@@ -75,6 +98,17 @@ export function createDetail({ store, onMoved }) {
   // ---- My Day
   $('d-myday').addEventListener('click', () => { const t = current(); if (t && !t.myDay) store.setMyDay(t.id, true); });
   $('d-myday-clear').addEventListener('click', () => { if (taskId) store.setMyDay(taskId, false); });
+
+  // ---- reminder. The web app sets and shows it; the phone apps notify.
+  const setReminder = (time) => { if (taskId) store.setReminder(taskId, time); };
+  remind.addEventListener('change', () => setReminder(fromLocalInput(remind.value)));
+  remind.addEventListener('click', () => { try { remind.showPicker(); } catch { /* not supported: the field still accepts typing */ } });
+  $('d-remind-clear').addEventListener('click', () => setReminder(null));
+  $('d-remind-chips').addEventListener('click', (e) => {
+    const when = e.target.closest('button')?.dataset.when;
+    const time = when && reminderChoices(store.now())[when];
+    if (time) setReminder(time);
+  });
 
   // ---- due date
   const setDue = (dueDate) => { if (taskId) store.updateTask(taskId, { dueDate }); };
@@ -177,6 +211,19 @@ export function createDetail({ store, onMoved }) {
       $('d-myday').setAttribute('aria-pressed', String(task.myDay));
       setText($('d-myday-label'), task.myDay ? 'Added to My Day' : 'Add to My Day');
       $('d-myday-clear').hidden = !task.myDay;
+
+      const hasReminder = task.reminder !== null;
+      const passed = hasReminder && task.reminder <= store.now();
+      const remindRow = $('d-remind-row');
+      remindRow.classList.toggle('set', hasReminder && !passed && !task.completed);
+      remindRow.classList.toggle('passed', hasReminder && (passed || task.completed));
+      setText($('d-remind-label'), !hasReminder ? 'Remind me'
+        : `${passed ? 'Reminder was' : 'Remind me'} ${formatDateTime(task.reminder, state.today)}`);
+      setValue(remind, hasReminder ? toLocalInput(task.reminder) : '', { force: switched });
+      $('d-remind-clear').hidden = !hasReminder;
+      $('d-remind-chips').hidden = hasReminder;
+      $('d-remind-chips').querySelector('[data-when="later"]').hidden = reminderChoices(store.now()).later === null;
+      $('d-remind-note').hidden = !hasReminder || passed || task.completed;
 
       const overdue = task.dueDate && task.dueDate < state.today && !task.completed;
       const dueRow = $('d-due-row');

@@ -72,7 +72,14 @@ from. Unless sync is set up they do not leave the device, an exported backup
 is the only copy elsewhere, and a different browser, device or address starts
 empty.
 
-Not yet: reminders, recurring tasks, list groups, attachments.
+- **Reminders** ("Remind me", in a task's details): a time to be reminded of
+  the task, shown in its row until it passes. The web app sets and shows
+  reminders but **does not notify**: browser notifications are unreliable
+  once the tab is closed and are widely blocked, so that is left to the phone
+  apps, and the details panel says so
+  ([decision 21](../overview/docs/decisions.md)).
+
+Not yet: recurring tasks, list groups, attachments.
 
 ## Sync
 
@@ -125,8 +132,9 @@ nothing anywhere.
 
 Lists, tasks, notes, steps, importance, due dates, My Day and the order of
 everything come across. You choose how much completed history to bring.
-Repeat rules and reminders are stored with the task but do nothing yet. File
-attachments are not imported. Importing again later adds what is new and
+A reminder at a time still to come becomes the task's reminder. Repeat rules
+are stored with the task but do nothing yet. File attachments are not
+imported. Importing again later adds what is new and
 never changes what is already here.
 
 Why this route, and how the format was worked out, is in the overview

@@ -240,10 +240,12 @@ a { color: inherit; text-decoration: none; }
 button.row-btn:hover, label.row-btn:hover { background: var(--hover); }
 .row-btn.as-label { flex: none; }
 .row-btn[aria-pressed="true"], .row-btn.set { color: var(--accent); }
-.row-btn input[type="date"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.row-btn input[type="date"], .row-btn input[type="datetime-local"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0 1rem 0.8rem 3.5rem; }
 .chips button { padding: 0.25rem 0.75rem; border: 1px solid var(--border); border-radius: 1rem; font-size: 0.9rem; color: var(--muted); }
 .chips button:hover { background: var(--hover); color: var(--text); }
+.card-note { margin: 0; padding: 0 1rem 0.8rem 3.5rem; color: var(--muted); font-size: 0.85rem; }
+.row-btn.passed { color: var(--muted); }
 .card select { flex: 1; min-width: 0; height: 2.25rem; padding: 0 0.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .note { display: block; width: 100%; min-height: 7rem; padding: 0.9rem 1rem; resize: none; overflow: hidden; background: none; border: 0; border-radius: var(--radius); }
 

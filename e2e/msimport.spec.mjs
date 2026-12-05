@@ -79,7 +79,7 @@ test('importing from Microsoft To Do', async ({ page }) => {
   await expect(page.locator('#ms-summary')).toContainText('3 lists, 4 open tasks and 6 completed tasks');
   await expect(page.locator('#ms-options select')).toHaveValue('90');
   await page.click('#ms-options [type="submit"]');
-  await expect(page.locator('#ms-result')).toHaveText('Imported 2 lists, 7 tasks and 1 step. 3 older completed tasks were left behind. 1 repeating task came across as an ordinary task: repeating and reminders are not supported yet, but its settings have been kept for when they are.');
+  await expect(page.locator('#ms-result')).toHaveText('Imported 2 lists, 7 tasks and 1 step. 3 older completed tasks were left behind. 1 repeating task came across as an ordinary task: repeating is not supported yet, but its settings have been kept for when it is.');
   await page.click('.dialog-close button');
 
   await expect(page.locator('#tasks .task-title')).toHaveText(['Call the plumber', 'Renew insurance', 'Water plants', 'Finished 1', 'Finished 2', 'Finished 3']);
