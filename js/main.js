@@ -11,6 +11,7 @@ import { createDetail } from './detail.js';
 import { createSuggestions } from './suggestions.js';
 import { createSyncUi } from './sync.js';
 import { createMsImportUi } from './msimport.js';
+import { inShell, connectShell } from './shell.js';
 
 const CHANNEL = 'todo-alternative';
 const HOME_VIEW = 'myday'; // what a wide screen shows beside the lists at #/
@@ -253,10 +254,19 @@ $('import-file').addEventListener('change', async (e) => {
 render();
 document.documentElement.classList.add('ready');
 
+// In the Windows app, the shell around the page notifies of reminders.
+connectShell({
+  store,
+  open: (task) => go(taskHref(task.listId, task.id)),
+  onNotifications: (enabled) => setText($('d-remind-note'), enabled
+    ? 'This computer will notify you, as will the phone apps.'
+    : 'Notifications are off for this app, so this computer will not remind you. They can be turned on in Windows Settings, under System, Notifications.'),
+});
+
 // Offline use and installing need a service worker. Skip it on localhost,
 // where a cache between you and the files you are editing is unhelpful,
-// unless asked for with ?sw.
-if ('serviceWorker' in navigator && (!['localhost', '127.0.0.1'].includes(location.hostname) || new URLSearchParams(location.search).has('sw'))) {
+// unless asked for with ?sw. The Windows app has the files on disk already.
+if ('serviceWorker' in navigator && !inShell && (!['localhost', '127.0.0.1'].includes(location.hostname) || new URLSearchParams(location.search).has('sw'))) {
   navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Service worker not registered:', err));
 }
 

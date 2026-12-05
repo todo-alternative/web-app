@@ -24,9 +24,10 @@ export function describeImport(r) {
   }
   if (r.skippedOldCompleted) parts.push(`${count(r.skippedOldCompleted, 'older completed task')} ${r.skippedOldCompleted === 1 ? 'was' : 'were'} left behind.`);
   if (r.reminders) parts.push(`${count(r.reminders, 'reminder')} still to come ${r.reminders === 1 ? 'was' : 'were'} brought across: the phone apps will notify you.`);
+  if (r.repeating) parts.push(`${count(r.repeating, 'repeating task')} ${r.repeating === 1 ? 'was' : 'were'} brought across.`);
   if (r.keptForLater.repeating) {
     const several = r.keptForLater.repeating > 1;
-    parts.push(`${count(r.keptForLater.repeating, 'repeating task')} came across as ${several ? 'ordinary tasks' : 'an ordinary task'}: repeating is not supported yet, but ${several ? 'their' : 'its'} settings have been kept for when it is.`);
+    parts.push(`${count(r.keptForLater.repeating, 'repeating task')} came across as ${several ? 'ordinary tasks' : 'an ordinary task'}: To Do repeats ${several ? 'them' : 'it'} in a way not supported here, but ${several ? 'their' : 'its'} settings have been kept.`);
   }
   if (r.keptForLater.reminders) {
     const several = r.keptForLater.reminders > 1;
