@@ -8,6 +8,7 @@
 // somewhere else.
 import { cp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +22,28 @@ export const COPIES = [
   // Used only by the browser tests.
   ['sync-s3-js/tools/fake-s3.mjs', 'e2e/vendor/fake-s3.mjs'],
 ];
+
+// Why a copy might not match what others will get from the source repository:
+// changes there to the copied paths that are not committed, or commits not
+// pushed. Copying them is allowed (while working on both at once), but the
+// copy then holds what only this machine has.
+function unshared(repo, paths) {
+  const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trimEnd();
+  const out = [];
+  try {
+    const dirty = git('status', '--porcelain', '--', ...paths);
+    if (dirty) out.push(`uncommitted changes:\n${dirty.replace(/^/gm, '    ')}`);
+  } catch {
+    return out; // not a git repository
+  }
+  try {
+    const ahead = Number(git('rev-list', '--count', '@{upstream}..HEAD'));
+    if (ahead) out.push(`${ahead} commit${ahead === 1 ? '' : 's'} not pushed`);
+  } catch {
+    // no upstream branch
+  }
+  return out;
+}
 
 async function files(path) {
   if (!existsSync(path)) return [];
@@ -60,6 +83,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--check')) {
     if (diff.length) console.error(`Vendored copies are out of date:\n  ${diff.join('\n  ')}\nRun: npm run vendor`);
     process.exit(diff.length ? 1 : 0);
+  }
+  const byRepo = Map.groupBy(COPIES, ([from]) => from.split('/')[0]);
+  for (const [repo, copies] of byRepo) {
+    if (!existsSync(join(libs, repo))) continue;
+    const paths = copies.map(([from]) => from.slice(repo.length + 1));
+    for (const w of unshared(join(libs, repo), paths)) console.warn(`warning: ${repo} has ${w}`);
   }
   for (const [from, to] of COPIES) {
     if (!existsSync(join(libs, from))) {
