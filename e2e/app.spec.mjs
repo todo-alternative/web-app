@@ -217,6 +217,86 @@ test('task details: steps, My Day, reminder, due date, list, note, delete', asyn
   await expect(row(page, 'Plan the trip')).toHaveCount(0);
 });
 
+test('a repeating task: set its rule, complete it, and the next one is due', async ({ page }) => {
+  await show(page, 'Tasks');
+  await addTask(page, 'Water the plants');
+  await row(page, 'Water the plants').locator('.task-body').click();
+  await page.fill('#d-new-step', 'Check the soil');
+  await page.press('#d-new-step', 'Enter');
+  await page.locator('#d-steps .step').first().getByRole('checkbox').click();
+  await expect(row(page, 'Water the plants').locator('.task-meta')).toContainText('1 of 1');
+
+  // A shortcut. With no due date, the task becomes due today.
+  await expect(page.locator('#d-repeat-label')).toHaveText('Repeat');
+  await expect(page.locator('#d-repeat-next')).toBeHidden();
+  await page.click('#d-repeat-chips button[data-preset="daily"]');
+  await expect(page.locator('#d-repeat-label')).toHaveText('Daily');
+  await expect(page.locator('#d-due-label')).toHaveText('Due Today');
+  await expect(page.locator('#d-repeat-chips')).toBeHidden();
+  await expect(page.locator('#d-repeat-next')).toHaveText('Once this is completed, the next is due tomorrow.');
+  await expect(row(page, 'Water the plants').locator('.task-meta .repeats')).toHaveAttribute('title', 'Repeats: Daily');
+
+  // Custom: every 2 weeks on Monday and Thursday, from Wednesday 15 January.
+  await page.fill('#d-due', '2020-01-15');
+  await expect(page.locator('#d-due-label')).toHaveText('Due Wed, Jan 15, 2020');
+  await page.click('#d-repeat');
+  await expect(page.locator('#d-repeat-custom')).toBeVisible();
+  await expect(page.locator('#d-repeat-unit')).toHaveValue('day');
+  await page.selectOption('#d-repeat-unit', 'week');
+  // A week's days: none chosen yet, as the rule was daily.
+  await expect(page.locator('#d-repeat-days button[aria-pressed="true"]')).toHaveCount(0);
+  await page.fill('#d-repeat-interval', '0');
+  await page.click('#d-repeat-custom button[type="submit"]');
+  await expect(page.locator('#d-repeat-custom')).toBeVisible(); // not a usable interval
+  await page.fill('#d-repeat-interval', '2');
+  await expect(page.locator('#d-repeat-unit option[value="week"]')).toHaveText('weeks');
+  await page.click('#d-repeat-days button[data-day="1"]');
+  await page.click('#d-repeat-days button[data-day="4"]');
+  await page.click('#d-repeat-custom button[type="submit"]');
+  await expect(page.locator('#d-repeat-custom')).toBeHidden();
+  await expect(page.locator('#d-repeat-label')).toHaveText('Every 2 weeks on Mon, Thu');
+  await expect(page.locator('#d-repeat-next')).toHaveText('Once this is completed, the next is due Thu, Jan 16, 2020.');
+
+  // Cancel leaves the rule as it was; the clear button stops the repeating.
+  await page.click('#d-repeat');
+  await page.fill('#d-repeat-interval', '5');
+  await page.click('#d-repeat-cancel');
+  await expect(page.locator('#d-repeat-label')).toHaveText('Every 2 weeks on Mon, Thu');
+  await page.click('#d-repeat-clear');
+  await expect(page.locator('#d-repeat-label')).toHaveText('Repeat');
+  await expect(page.locator('#d-repeat-chips')).toBeVisible();
+  await expect(page.locator('#d-due-label')).toHaveText('Due Wed, Jan 15, 2020');
+  await expect(row(page, 'Water the plants').locator('.task-meta .repeats')).toHaveCount(0);
+
+  // Weekdays: Wednesday's next is Thursday.
+  await page.click('#d-repeat-chips button[data-preset="weekdays"]');
+  await expect(page.locator('#d-repeat-label')).toHaveText('Weekdays');
+
+  // Completing it creates the next occurrence, due Thursday, its step not done.
+  await page.click('#d-check');
+  const open = page.locator('#tasks li.task:not(.completed)', { has: page.getByText('Water the plants', { exact: true }) });
+  await expect(open).toHaveCount(1);
+  await expect(open.locator('.task-meta')).toContainText('Thu, Jan 16, 2020');
+  await expect(open.locator('.task-meta')).toContainText('0 of 1');
+  await expect(open.locator('.task-meta .repeats')).toHaveCount(1);
+  // The completed one keeps its date, and no longer shows the mark.
+  const done = page.locator('#tasks li.task.completed', { has: page.getByText('Water the plants', { exact: true }) });
+  await expect(done.locator('.task-meta')).toContainText('Wed, Jan 15, 2020');
+  await expect(done.locator('.task-meta .repeats')).toHaveCount(0);
+  await expect(page.locator('#d-repeat-next')).toBeHidden();
+
+  await open.locator('.task-body').click();
+  await expect(page.locator('#d-repeat-label')).toHaveText('Weekdays');
+  await expect(page.locator('#d-due-label')).toHaveText('Due Thu, Jan 16, 2020');
+  await expect(page.locator('#d-steps .step').first().getByRole('checkbox')).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('#d-repeat-next')).toHaveText('Once this is completed, the next is due Fri, Jan 17, 2020.');
+
+  // Clearing the due date stops it repeating.
+  await page.click('#d-due-clear');
+  await expect(page.locator('#d-repeat-label')).toHaveText('Repeat');
+  await expect(page.locator('#d-due-label')).toHaveText('Add due date');
+});
+
 test('Planned groups tasks by when they are due', async ({ page }) => {
   await page.evaluate(() => {
     const { store } = window.__todo;

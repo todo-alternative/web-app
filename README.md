@@ -81,7 +81,16 @@ empty.
   [Windows app](../windows-app), which shows this web app in a window of its
   own, notifies as well, through `js/shell.js`.
 
-Not yet: recurring tasks, list groups, attachments.
+- **Repeating tasks** ("Repeat", in a task's details): Daily, Weekdays,
+  Weekly, Monthly, Yearly, or Custom (every so many days, weeks on chosen
+  days, months or years). A repeating task is due somewhere: setting a rule
+  on a task with no due date makes it due today, and removing the due date
+  stops it repeating. Completing it creates the next one, with the same
+  title, note, importance and steps (not done), due on the rule's next date;
+  the details say when that will be, and a repeating task's row shows a mark
+  beside its due date ([decision 24](../overview/docs/decisions.md)).
+
+Not yet: list groups, attachments.
 
 ## Sync
 
@@ -134,8 +143,9 @@ nothing anywhere.
 
 Lists, tasks, notes, steps, importance, due dates, My Day and the order of
 everything come across. You choose how much completed history to bring.
-A reminder at a time still to come becomes the task's reminder. Repeat rules
-are stored with the task but do nothing yet. File attachments are not
+A reminder at a time still to come becomes the task's reminder. The repeat
+rules To Do lets you make come across and work here; others are kept with the
+task, which comes across as an ordinary one. File attachments are not
 imported. Importing again later adds what is new and
 never changes what is already here.
 
