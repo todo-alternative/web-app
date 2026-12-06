@@ -124,7 +124,7 @@ async function setUpSync(page, folder, overrides = {}, { works = true } = {}) {
   if (!works) return null;
   await expect(page.locator('#sync-kit')).toBeVisible({ timeout: 20_000 });
   const kit = await page.locator('#sync-kit-text').inputValue();
-  expect(kit).toMatch(/^todo-alternative-recovery-1\./);
+  expect(kit).toMatch(/^todo-alternative-recovery-2\./);
   await expect(page.locator('#btn-kit-done')).toBeDisabled();
   await page.check('#sync-kit-saved');
   await page.click('#btn-kit-done');
@@ -145,7 +145,7 @@ async function setupCode(page) {
   const box = await page.locator('#sync-qr').boundingBox();
   expect(Math.abs(box.width - box.height)).toBeLessThan(2);
   expect(box.width).toBeGreaterThan(300);
-  expect(code).toMatch(/^todo-alternative-sync-2\./);
+  expect(code).toMatch(/^todo-alternative-sync-3\./);
   // Neither is left in the page once out of sight.
   await page.click('#btn-sync-code');
   await expect(page.locator('#sync-code-box')).toBeHidden();
