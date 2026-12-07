@@ -437,3 +437,83 @@ test('sync set up before devices had keys of their own has to be set up again', 
   await expect(page.locator('#sync-notice')).toContainText('has to be set up again');
   expect(await page.evaluate(() => window.__todo.sync.enabled)).toBe(false);
 });
+
+test('the sync scope shows what sync has on record, what is in the storage, and what it asked for', async ({ browser }, testInfo) => {
+  const folder = folderFor(testInfo, 'scope');
+  const laptop = await newDevice(browser);
+  const phone = await newDevice(browser);
+  await addTask(laptop, 'Water the plants');
+  await setUpSync(laptop, folder);
+  await expectSynced(laptop);
+  const code = await setupCode(laptop);
+  await phone.click('#btn-settings');
+  await join(phone, code, 'Phone');
+  await closeDialog(phone);
+  await addTask(phone, 'Feed the cat');
+  await syncNow(phone);
+  await syncNow(laptop);
+  await expect(row(laptop, 'Feed the cat')).toBeVisible();
+
+  // Out of the way until asked for.
+  await expect(laptop.locator('#scope')).toBeHidden();
+  await laptop.click('#btn-sync-scope');
+  const scope = laptop.locator('#scope');
+  await expect(scope).toBeVisible();
+  await expect(scope.locator('#scope-status')).toContainText('Synced');
+  const fact = (label) => scope.locator('#scope-facts dt', { hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::dd[1]');
+  await expect(fact('This device')).toContainText('“Laptop”');
+  await expect(fact('Storage')).toHaveText(`${endpoint}/${bucket}/${folder}/`);
+  await expect(fact('Waiting to be sent')).toHaveText('Nothing');
+  await expect(fact('Has everything in the storage')).toHaveText('Yes, as of the last round.');
+  await expect(fact('Merged from other devices')).toContainText('up to its object');
+  await expect(fact('Next compaction')).toContainText('of 200 gone by');
+
+  // The storage is asked nothing until the button is pressed.
+  await expect(scope.locator('#scope-storage table')).toHaveCount(0);
+  await scope.locator('#btn-scope-look').click();
+  const devices = scope.locator('#scope-storage tbody tr');
+  await expect(devices).toHaveCount(2);
+  await expect(devices.nth(0)).toContainText('Laptop');
+  await expect(devices.nth(0)).toContainText('This device');
+  await expect(devices.nth(1)).toContainText('Phone');
+  await expect(devices.nth(1)).toContainText('All of it');
+  const tasks = await taskObjects(folder);
+  await expect(scope.locator('#scope-storage')).toContainText(`Tasks: ${tasks.length} objects, `);
+  await expect(scope.locator('#scope-storage')).toContainText('Records of which devices belong: 2 objects, ');
+  await expect(fact('Merged from other devices')).toContainText('Phone (');
+
+  // Activity: the look just made, and before it the rounds, each with its requests.
+  const groups = scope.locator('#scope-log > li');
+  await expect(groups.first().locator('summary')).toContainText('Outside a round:');
+  await expect(scope.locator('#scope-log summary', { hasText: /Round \(asked for\): 1 change received/ })).toHaveCount(1);
+  await expect(scope.locator('#scope-log summary', { hasText: /Round \(setting up\): 1 change sent/ })).toHaveCount(1);
+  const received = scope.locator('#scope-log > li', { hasText: '1 change received' });
+  await received.locator('summary').click();
+  await expect(received.locator('tbody tr', { hasText: 'GET' }).first()).toContainText('200');
+  await expect(received.locator('tbody tr', { hasText: 'LIST' }).first()).toContainText(/\d bytes|\d kB/);
+  await expect(received.locator('summary')).not.toContainText(' 0 bytes received');
+
+  // A round while it is open shows up, and leaves an opened group open.
+  await addTask(phone, 'Post the letter');
+  await syncNow(phone);
+  await laptop.evaluate(() => window.__todo.sync.syncNow());
+  await expect(scope.locator('#scope-log summary', { hasText: /1 change received/ })).toHaveCount(2);
+  await expect(scope.locator('#scope-log details[open]')).toHaveCount(1);
+  await expect(received.last().locator('tbody')).toBeVisible();
+
+  // As text, with nothing in it that should not be passed on.
+  await scope.locator('#btn-scope-copy').click();
+  const text = await scope.locator('#scope-text').inputValue();
+  expect(text).toContain('todo-alternative sync scope, ');
+  expect(text).toContain(`Storage: ${endpoint}/${bucket}/${folder}/`);
+  expect(text).toMatch(/Phone, [0-9a-f-]{36}: \d+ objects?, .*Merged here: /);
+  expect(text).toMatch(/Round \(setting up\): 1 change sent/);
+  expect(text).toMatch(new RegExp(`PUT  ${folder}/[0-9a-f]{32}/[0-9a-f-]{36}/0000000001  200`));
+  for (const secret of [credentials.secretAccessKey, credentials.accessKeyId, 'Signature', 'Water the plants', 'Feed the cat']) expect(text).not.toContain(secret);
+
+  await scope.locator('#btn-scope-close').click();
+  await expect(scope).toBeHidden();
+  await expect(laptop.locator('#settings')).toBeVisible();
+  expect(laptop.errors).toEqual([]);
+  expect(phone.errors).toEqual([]);
+});
