@@ -122,6 +122,12 @@ again. The tasks on each device are untouched.
 [Removing a device](../overview/docs/device-revocation.md) explains how this
 works and what it can and cannot promise.
 
+For those who want to see how sync is getting on, **Sync scope** (a small
+link under the sync buttons) shows what the device has on record, what is in
+the storage device by device, and every request sync has made since the tab
+was opened. It only looks, and can be copied as text.
+[Sync and encryption](../overview/docs/sync.md) says what is in it.
+
 The bucket must allow cross-origin requests from the address the app is served
 from. The [sync-s3-js README](../sync-s3-js/README.md) has the CORS settings,
 and [sync and encryption](../overview/docs/sync.md) explains how it works and
@@ -161,6 +167,7 @@ repository's [decisions](../overview/docs/decisions.md).
 | `js/main.js` | Start-up, navigation, and wiring the parts together |
 | `js/sidebar.js`, `js/tasklist.js`, `js/detail.js` | The three regions of the page |
 | `js/sync.js` | Sync: its configuration, running it, and its part of the Your data dialog (set-up, the recovery kit, devices, removal, changing the storage key) |
+| `js/syncscope.js`, `js/scopelog.js` | The sync scope: a look under the covers of sync. `scopelog.js` keeps the record of requests and puts everything into words, without touching the page, so `npm test` covers it; `syncscope.js` is its dialog |
 | `js/qr.js` | A QR code encoder, for showing the setup code to a phone's camera. Our own, as the app takes no third-party code ([decision 19](../overview/docs/decisions.md)). `tools/make-qr-vectors.mjs` writes codes it draws to `test/qr-vectors.json`; `npm test` checks that file is current, and android-app's tests read every code in it with the decoder its scanner uses, so run android-app's `tools/update-vectors.sh` after it changes |
 | `js/msimport.js` | The Import from Microsoft To Do part of the Your data dialog |
 | `js/routes.js` | The address-bar format (`#/v/<view>/t/<task>`) |
