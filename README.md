@@ -37,7 +37,8 @@ Each push to `main` also publishes the image to GHCR
 The container holds no data: tasks live in each user's browser, and sync goes
 from the browser straight to the user's bucket. Put it behind https (see
 above), and note that the address it is served from is the one to allow in a
-bucket's CORS settings.
+bucket's CORS settings. The Windows app runs this same code under its own
+origin, `https://app.todoalternative.com`, which the bucket must allow too.
 
 To try it from a phone on the same network: `HOST=0.0.0.0 npm start`. Over
 plain http the app works, but the browser will not let it work offline or be
