@@ -82,6 +82,16 @@ empty.
   [Windows app](../windows-app), which shows this web app in a window of its
   own, notifies as well, through `js/shell.js`.
 
+- **Daily summary of tasks due** (under ⋮, Notifications): once a day, at a
+  time you choose, a notification listing the tasks due that day, and nothing
+  on days with none. Off unless turned on, and a setting of this browser only.
+  There is no server to wake a closed page, so it comes **only while the app
+  is open** in some tab or window; if it was closed at that time, the summary
+  comes when it is next opened that day. It needs https (or localhost), and on
+  an iPhone or iPad the app must be on the Home Screen. The Windows app does
+  not offer it: its shell refuses the page notifications
+  ([decision 29](../overview/docs/decisions.md)).
+
 - **Repeating tasks** ("Repeat", in a task's details): Daily, Weekdays,
   Weekly, Monthly, Yearly, or Custom (every so many days, weeks on chosen
   days, months or years). A repeating task is due somewhere: setting a rule
