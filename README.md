@@ -47,6 +47,9 @@ installed.
 ## What it does
 
 - The built-in views My Day, Important, Planned and Tasks, plus your own lists.
+- Groups of lists: make one with the button beside New list, then drag lists
+  into it or choose it at the top of a list. Click a group to collapse it (on
+  this device only). Deleting a group keeps its lists.
 - Suggestions for My Day (the bulb button, or the Suggestions button when My
   Day is empty): what was left over from yesterday, tasks that are overdue or
   have a due date coming up, and tasks added in the last week.
@@ -101,7 +104,7 @@ empty.
   the details say when that will be, and a repeating task's row shows a mark
   beside its due date ([decision 24](../overview/docs/decisions.md)).
 
-Not yet: list groups, attachments.
+Not yet: attachments.
 
 ## Sync
 
@@ -158,13 +161,15 @@ short script, and it downloads `microsoft-todo-export.json`. The script reads
 the copy of your tasks that the To Do page keeps in the browser; it sends
 nothing anywhere.
 
-Lists, tasks, notes, steps, importance, due dates, My Day and the order of
+Lists and their groups, tasks, notes, steps, importance, due dates, My Day and the order of
 everything come across. You choose how much completed history to bring.
 A reminder at a time still to come becomes the task's reminder. The repeat
 rules To Do lets you make come across and work here; others are kept with the
 task, which comes across as an ordinary one. File attachments are not
 imported. Importing again later adds what is new and
-never changes what is already here.
+never changes what is already here (so lists imported before groups came across
+stay in none). If the browser has been used with more than one To Do account,
+the file may have them all, and the dialog asks which to import.
 
 Why this route, and how the format was worked out, is in the overview
 repository's [decisions](../overview/docs/decisions.md).
@@ -179,6 +184,7 @@ repository's [decisions](../overview/docs/decisions.md).
 | `js/sync.js` | Sync: its configuration, running it, and its part of the Your data dialog (set-up, the recovery kit, devices, removal, changing the storage key) |
 | `js/syncscope.js`, `js/scopelog.js` | The sync scope: a look under the covers of sync. `scopelog.js` keeps the record of requests and puts everything into words, without touching the page, so `npm test` covers it; `syncscope.js` is its dialog |
 | `js/qr.js` | A QR code encoder, for showing the setup code to a phone's camera. Our own, as the app takes no third-party code ([decision 19](../overview/docs/decisions.md)). `tools/make-qr-vectors.mjs` writes codes it draws to `test/qr-vectors.json`; `npm test` checks that file is current, and android-app's tests read every code in it with the decoder its scanner uses, so run android-app's `tools/update-vectors.sh` after it changes |
+| `js/groups.js` | The dialog for a group of lists, and the choice of group for a list |
 | `js/msimport.js` | The Import from Microsoft To Do part of the Your data dialog |
 | `js/routes.js` | The address-bar format (`#/v/<view>/t/<task>`) |
 | `js/shell.js` | The link to the [Windows app](../windows-app)'s native shell, which shows this page and notifies of its reminders ([decision 23](../overview/docs/decisions.md)). Does nothing in a browser. It lists the messages the two pass; `e2e/shell.spec.mjs` tests the page's side. After changing the web app, run `npm run vendor` in windows-app |
