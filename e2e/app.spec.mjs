@@ -452,6 +452,95 @@ test('lists can be dragged to reorder', async ({ page }) => {
   await expect.poll(names).toEqual(['Three', 'One', 'Two']);
 });
 
+// The user's lists as shown, with those in a group indented.
+const sidebarRows = (page) => page.locator('#user-lists li:not(.nav-end)').evaluateAll((rows) =>
+  rows.map((li) => `${li.classList.contains('in-group') ? '  ' : ''}${li.querySelector('.nav-name').textContent}`));
+const userRow = (page, name) => page.locator('#user-lists li', { has: page.getByText(name, { exact: true }) });
+
+test('groups: make, rename, choose for a list, collapse, delete', async ({ page }) => {
+  await newList(page, 'Garden');
+  await expect(page.locator('#list-group-part')).toBeHidden();
+  await page.click('#btn-new-group');
+  await page.keyboard.type('House');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => sidebarRows(page)).toEqual(['Garden', 'House']);
+  await page.click('#btn-new-group');
+  await page.keyboard.press('Escape');
+  await expect(nav(page, 'Garden')).toHaveAttribute('aria-current', 'page');
+  expect(await sidebarRows(page)).toEqual(['Garden', 'House']);
+
+  await page.locator('#list-group').selectOption({ label: 'House' });
+  await expect.poll(() => sidebarRows(page)).toEqual(['House', '  Garden']);
+  await addTask(page, 'Dig');
+  await row(page, 'Dig').locator('.task-body').click();
+  await expect(page.locator('#detail optgroup[label="House"] option')).toHaveText(['Garden']);
+
+  const house = page.getByRole('button', { name: 'House', exact: true });
+  await house.click();
+  await expect(house).toHaveAttribute('aria-expanded', 'false');
+  expect(await sidebarRows(page)).toEqual(['House']);
+  await saved(page);
+  await page.reload();
+  await page.waitForSelector('html.ready');
+  await expect.poll(() => sidebarRows(page)).toEqual(['House']);
+  await house.press('Enter');
+  await expect.poll(() => sidebarRows(page)).toEqual(['House', '  Garden']);
+
+  await page.getByRole('button', { name: 'Edit group: House' }).click();
+  await page.fill('#group-name', 'Home');
+  await page.click('#group-save');
+  await expect.poll(() => sidebarRows(page)).toEqual(['Home', '  Garden']);
+  await page.getByRole('button', { name: 'Edit group: Home' }).click();
+  await page.click('#group-delete');
+  await expect.poll(() => sidebarRows(page)).toEqual(['Garden']);
+  await expect(page.locator('#list-group-part')).toBeHidden();
+  await expect(row(page, 'Dig')).toBeVisible();
+});
+
+test('groups: lists are dragged in, out and within, and groups among the lists', async ({ page }) => {
+  await page.evaluate(() => {
+    const { store } = window.__todo;
+    for (const n of ['One', 'Two', 'Three']) store.createList(n);
+    store.createGroup('House');
+  });
+  await expect.poll(() => sidebarRows(page)).toEqual(['One', 'Two', 'Three', 'House']);
+  const drag = (what, onto, y) => userRow(page, what).dragTo(typeof onto === 'string' ? userRow(page, onto) : onto, { targetPosition: { x: 100, y } });
+  const [TOP, MIDDLE, BOTTOM] = [3, 22, 41];
+
+  await drag('One', 'House', MIDDLE);
+  await expect.poll(() => sidebarRows(page)).toEqual(['Two', 'Three', 'House', '  One']);
+  await drag('Two', 'One', TOP);
+  await expect.poll(() => sidebarRows(page)).toEqual(['Three', 'House', '  Two', '  One']);
+  await drag('Two', 'One', BOTTOM);
+  await expect.poll(() => sidebarRows(page)).toEqual(['Three', 'House', '  One', '  Two']);
+  await drag('One', page.locator('#user-lists .nav-end'), 10);
+  await expect.poll(() => sidebarRows(page)).toEqual(['Three', 'House', '  Two', 'One']);
+  await drag('House', 'One', BOTTOM);
+  await expect.poll(() => sidebarRows(page)).toEqual(['Three', 'One', 'House', '  Two']);
+  await drag('House', 'Three', TOP);
+  await expect.poll(() => sidebarRows(page)).toEqual(['House', '  Two', 'Three', 'One']);
+  await drag('One', 'House', TOP);
+  await expect.poll(() => sidebarRows(page)).toEqual(['One', 'House', '  Two', 'Three']);
+  await drag('One', 'Two', BOTTOM);
+  await expect.poll(() => sidebarRows(page)).toEqual(['House', '  Two', '  One', 'Three']);
+
+  // Into and after a collapsed group.
+  await page.getByRole('button', { name: 'House', exact: true }).click();
+  await drag('Three', 'House', MIDDLE);
+  await expect.poll(() => sidebarRows(page)).toEqual(['House']);
+  await page.getByRole('button', { name: 'House', exact: true }).click();
+  await expect.poll(() => sidebarRows(page)).toEqual(['House', '  Two', '  One', '  Three']);
+
+  // A task dropped on a list in a group goes there; on a group, nowhere.
+  await show(page, 'Tasks');
+  await addTask(page, 'Dig');
+  await row(page, 'Dig').dragTo(userRow(page, 'House'));
+  await expect(row(page, 'Dig')).toBeVisible();
+  await row(page, 'Dig').dragTo(userRow(page, 'Two'));
+  await expect(row(page, 'Dig')).toHaveCount(0);
+  await expect(nav(page, 'Two').locator('.nav-count')).toHaveText('1');
+});
+
 test('on a phone the lists, a list and a task are separate screens', async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 800 });
   await page.evaluate(() => window.__todo.store.addTask({ title: 'Pocket task' }));

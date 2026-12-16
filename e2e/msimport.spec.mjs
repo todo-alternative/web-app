@@ -77,7 +77,7 @@ test('importing from Microsoft To Do', async ({ page }) => {
 
   await page.setInputFiles('#ms-file', asFile(makeDump()));
   await expect(page.locator('#ms-summary')).toContainText('3 lists, 4 open tasks and 6 completed tasks');
-  await expect(page.locator('#ms-options select')).toHaveValue('90');
+  await expect(page.locator('#ms-options [name="history"]')).toHaveValue('90');
   await page.click('#ms-options [type="submit"]');
   await expect(page.locator('#ms-result')).toHaveText('Imported 2 lists, 7 tasks and 1 step. 3 older completed tasks were left behind. 1 repeating task was brought across.');
   await page.click('.dialog-close button');
@@ -96,7 +96,7 @@ test('importing from Microsoft To Do', async ({ page }) => {
   await row(page, 'Pack').getByRole('checkbox').click();
   await page.click('#btn-settings');
   await page.setInputFiles('#ms-file', asFile(makeDump()));
-  await page.selectOption('#ms-options select', 'all');
+  await page.selectOption('#ms-options [name="history"]', 'all');
   await page.click('#ms-options [type="submit"]');
   await expect(page.locator('#ms-result')).toContainText('Imported 3 tasks. 10 items already here were left as they are.');
   await page.click('.dialog-close button');
@@ -111,7 +111,7 @@ test('importing from Microsoft To Do', async ({ page }) => {
 test('a long history of completed tasks is shown a part at a time', async ({ page }) => {
   await page.click('#btn-settings');
   await page.setInputFiles('#ms-file', asFile(makeDump({ completed: 400 })));
-  await page.selectOption('#ms-options select', 'all');
+  await page.selectOption('#ms-options [name="history"]', 'all');
   await page.click('#ms-options [type="submit"]');
   await expect(page.locator('#ms-result')).toContainText('Imported 2 lists, 404 tasks and 1 step.');
   await page.click('.dialog-close button');
@@ -124,4 +124,36 @@ test('a long history of completed tasks is shown a part at a time', async ({ pag
   await show(page, 'Trip');
   await show(page, 'Tasks');
   await expect(page.locator('#tasks li.task.completed')).toHaveCount(50);
+});
+
+test('groups come across, and a file with two accounts asks which to import', async ({ page }) => {
+  const dump = makeDump();
+  const list = (id, title, position, parent_group_id) => ({ id, remote_id: id, title, position, parent_group_id });
+  dump.todo_other = {
+    lists: [
+      { id: 'inbox', remote_id: 'INBOX2', title: 'Tasks', position: 900, is_default_folder: true },
+      list('LB', 'List B', 400, 'G1'), list('LA', 'List A', 300, 'G1'), list('LC', 'List C', 100),
+    ],
+    listGroups: [{ id: 'G1', local_id: 'G1', remote_id: 'RG1', title: 'Group X', position: 200, isCollapsed: false }],
+    tasks: [{ id: 'T1', remote_id: 'T1', list_id: 'LA', title: 'In A', completed: false, position: 1, created_at: utc('2026-04-02T10:00:00.000'), last_modified_at: utc('2026-04-02T18:00:00.000') }],
+    steps: [],
+  };
+  await page.click('#btn-settings');
+  await page.setInputFiles('#ms-file', asFile(dump));
+  const account = page.locator('#ms-options [name="account"]');
+  await expect(account).toBeVisible();
+  await expect(account).toHaveValue('todo_other', { message: 'the one changed last' });
+  await expect(account.locator('option')).toHaveText([/^4 lists, 1 task, last changed .*Apr/, /^3 lists, 10 tasks, last changed .*Mar/]);
+  await expect(page.locator('#ms-summary')).toContainText('This account has 4 lists, 1 open task and 0 completed tasks');
+  await account.selectOption('todo_test');
+  await expect(page.locator('#ms-summary')).toContainText('This account has 3 lists, 4 open tasks');
+  await account.selectOption('todo_other');
+  await page.click('#ms-options [type="submit"]');
+  await expect(page.locator('#ms-result')).toHaveText('Imported 1 group, 3 lists and 1 task.');
+  await expect(page.locator('#user-lists .nav-name')).toHaveText(['Group X', 'List B', 'List A', 'List C']);
+
+  // A file with one account does not ask.
+  await page.setInputFiles('#ms-file', asFile(makeDump()));
+  await expect(page.locator('#ms-summary')).toContainText('This file has 3 lists');
+  await expect(account).toBeHidden();
 });
