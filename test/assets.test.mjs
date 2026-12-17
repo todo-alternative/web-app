@@ -38,10 +38,10 @@ test('the vendored libraries match their repositories', async (t) => {
   assert.deepEqual(diff, [], 'run: npm run vendor');
 });
 
-test('the container image includes every file the app is made of, and nothing else', async () => {
+test('the container image includes every file the app is made of and its license, and nothing else', async () => {
   const sw = await readFile(`${root}sw.js`, 'utf8');
   const allowed = (await readFile(`${root}.dockerignore`, 'utf8')).split('\n').filter((l) => l.startsWith('!')).map((l) => l.slice(1).replace(/\/$/, ''));
-  const needed = new Set(['index.html', 'sw.js']);
+  const needed = new Set(['index.html', 'sw.js', 'LICENSE.txt']);
   for (const [, path] of sw.matchAll(/^\s+'([^']+)',$/gm)) if (path !== './') needed.add(path.split('/')[0]);
   assert.deepEqual([...allowed].sort(), [...needed].sort());
   assert.ok((await readFile(`${root}.dockerignore`, 'utf8')).split('\n').includes('*'), 'everything else is excluded');
