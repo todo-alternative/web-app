@@ -15,7 +15,7 @@ npm start            # tiny Node static server (tools/serve.mjs), nothing to ins
 ```
 
 Any static file server works. To deploy, copy `index.html`,
-`manifest.webmanifest`, `favicon.ico`, `sw.js`, `css/`, `js/`, `icons/` and
+`manifest.webmanifest`, `favicon.ico`, `LICENSE.txt`, `sw.js`, `css/`, `js/`, `icons/` and
 `vendor/` to a static host. It must be served over https for offline use and installing to
 work.
 
@@ -251,3 +251,14 @@ That server also works for trying sync by hand: storage address
   white background. Every icon the app uses, including `favicon.ico`, is made
   from it by `node tools/make-icons.mjs`. Replace the file and run that to
   change the icon.
+
+## License
+
+Copyright (c) 2026 Bozeman Pass, Inc. The source is available to read, review
+and test, and to host for yourself or within your own organization, but it is
+not open source: it may not be offered to others as a service, redistributed,
+or used to make another product. The terms are in [LICENSE.txt](LICENSE.txt),
+the files in `vendor/` included. The same license is in the
+[store-js](../store-js) and [sync-s3-js](../sync-s3-js) repositories: change all
+three together. The reasons are in
+[decision 33](../overview/docs/decisions.md).

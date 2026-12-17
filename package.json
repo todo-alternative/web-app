@@ -2,6 +2,7 @@
   "name": "todo-alternative-web-app",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE.txt",
   "description": "todo-alternative web app: a static, local-first task manager with no build step.",
   "type": "module",
   "scripts": {
