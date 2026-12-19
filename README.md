@@ -115,6 +115,10 @@ another device** shows a setup code, good for one device; on the other device
 choose **I have a setup code** and paste it. The same code is shown as a QR
 code, which the Android app can scan instead (**Scan QR code**).
 
+The form links to our [help with setting up storage](https://todo-alternative.com/storage-setup.html),
+in a self-hosted copy too. Nothing is fetched from there unless the link is
+followed.
+
 **Devices** lists the devices that sync. To remove one that is lost or
 stolen, choose **Remove a device** there and paste the recovery kit. The
 removed device gets nothing more, and is told so when it next tries to sync.
