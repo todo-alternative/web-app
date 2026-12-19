@@ -240,6 +240,21 @@ test('two devices sync through encrypted storage', async ({ browser }, testInfo)
   expect(phone.errors).toEqual([]);
 });
 
+test('the set-up form links to the help with storage', async ({ browser }) => {
+  const page = await newDevice(browser);
+  await page.click('#btn-settings');
+  const link = page.getByRole('link', { name: 'How to set one up' });
+  await expect(link).toBeHidden();
+  await page.click('#btn-sync-setup');
+  await expect(link).toBeVisible();
+  // The site itself is not asked: what matters is where the link leads, and
+  // that the app stays open.
+  await page.context().route('https://todo-alternative.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'help' }));
+  const [help] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+  await help.waitForURL('https://todo-alternative.com/storage-setup.html');
+  await expect(page.locator('#sync-setup')).toBeVisible();
+});
+
 test('problems setting up are explained, and nothing is kept', async ({ browser }, testInfo) => {
   const page = await newDevice(browser);
   await setUpSync(page, folderFor(testInfo, 'bad'), { secretAccessKey: 'wrong' }, { works: false });
