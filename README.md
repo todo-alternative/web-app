@@ -108,7 +108,7 @@ Not yet: attachments.
 
 ## Sync
 
-Under ⋮, **Set up sync** asks for the storage address, bucket and credentials
+Under ⋮, **Set up sync** asks for the storage URL, bucket and credentials
 and a name for the device, and then shows a **recovery kit**: a line of text
 to save somewhere off the device. It is shown once and not kept. **Add
 another device** shows a setup code, good for one device; on the other device
@@ -148,7 +148,7 @@ what the storage can see.
 
 To try it locally without a real bucket, run the stand-in server from the
 sync-s3-js repository (`npm run fake-s3`, port 9000) and use
-`http://localhost:9000` as the storage address, with any bucket name and
+`http://localhost:9000` as the URL, with any bucket name and
 credentials. Two browser profiles (or a normal and a private window) act as
 two devices.
 
@@ -232,7 +232,7 @@ S3_TEST_ENDPOINT=http://localhost:9100 S3_TEST_ACCESS_KEY=testaccesskey \
   S3_TEST_SECRET_KEY=testsecretkey npx playwright test e2e/sync.spec.mjs
 ```
 
-That server also works for trying sync by hand: storage address
+That server also works for trying sync by hand: URL
 `http://localhost:9100`, any bucket name, and those two keys.
 
 ## Things to know when changing it
