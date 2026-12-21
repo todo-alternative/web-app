@@ -7,7 +7,11 @@ fits together.
 
 It is a static site: plain HTML, CSS and ES modules, with no build step.
 
-## Running
+## Hosted App
+
+This todo-alternative web app is hosted free of charge at this url: [https://app.todo-alternative.com/](https://app.todo-alternative.com/)
+
+## Running Locally
 
 ```sh
 npm start            # tiny Node static server (tools/serve.mjs), nothing to install
