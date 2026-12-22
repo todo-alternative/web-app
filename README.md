@@ -7,6 +7,8 @@ fits together.
 
 It is a static site: plain HTML, CSS and ES modules, with no build step.
 
+![The app in a wide window: the lists, My Day, and the details of a task](screenshots/task.png)
+
 ## Hosted App
 
 This todo-alternative web app is hosted free of charge at this url: [https://app.todo-alternative.com/](https://app.todo-alternative.com/)
@@ -200,7 +202,7 @@ repository's [decisions](../overview/docs/decisions.md).
 | `js/dom.js` | The few DOM helpers everything uses |
 | `sw.js` | Service worker: offline cache |
 | `vendor/` | Copies of the [store-js](../store-js) and [sync-s3-js](../sync-s3-js) libraries. Do not edit; see below |
-| `tools/` | Development server, vendoring and icon scripts |
+| `tools/` | Development server, vendoring, icon and screenshot scripts |
 | `stack/`, `.dockerignore` | Packaging as a container for deployment with `stack` |
 
 ## The library copies
@@ -242,6 +244,20 @@ S3_TEST_ENDPOINT=http://localhost:9100 S3_TEST_ACCESS_KEY=testaccesskey \
 
 That server also works for trying sync by hand: URL
 `http://localhost:9100`, any bucket name, and those two keys.
+
+## Screenshots
+
+`screenshots/` holds pictures of the app for this README and the web site.
+After a change that alters how the app looks, take them again and commit them:
+
+```sh
+npm run screenshots  # needs npm install and Chromium, as the browser tests do
+```
+
+They show the demo tasks of [store-js](../store-js/demo/README.md), of which
+`npm run vendor` keeps a copy in `e2e/vendor/`. The clock, time zone and font
+are fixed (`tools/make-screenshots.mjs`), so that a picture should change only
+when the app or the demo tasks do.
 
 ## Things to know when changing it
 
