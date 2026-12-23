@@ -283,6 +283,6 @@ and test, and to host for yourself or within your own organization, but it is
 not open source: it may not be offered to others as a service, redistributed,
 or used to make another product. The terms are in [LICENSE.txt](LICENSE.txt),
 the files in `vendor/` included. The same license is in the
-[store-js](../store-js), [sync-s3-js](../sync-s3-js) and [cli](../cli)
-repositories: change all four together. The reasons are in
+[store-js](../store-js), [sync-s3-js](../sync-s3-js), [cli](../cli) and
+[windows-app](../windows-app) repositories: change all five together. The reasons are in
 [decision 33](../overview/docs/decisions.md).
